@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "2",
+  "prd": "docs/specs/let-people-share-their-lists/prd.md",
+  "overview": {
+    "summary": "Let an owner share a list with registered users, first view-only with revoke, then editor roles, invitations, assignment and in-app notices."
+  },
+  "sharedDecisions": [
+    {
+      "title": "One list-access function",
+      "description": "Story S01 introduces one function that resolves a user's role on a single list (owner, viewer or none) from the list's owner and the list_shares table, and every single-list list and todo route calls it, per ADR-001 Implementation Notes. Later stories extend its roles (editor, story S02) and never re-check ownership inline.",
+      "stories": [
+        "S01",
+        "S02",
+        "S04"
+      ]
+    }
+  ],
+  "bindingConstraints": [
+    {
+      "featureId": "Data Requirements",
+      "anchor": "docs/specs/let-people-share-their-lists/prd.md#data-requirements"
+    },
+    {
+      "featureId": "Non-Functional Requirements",
+      "anchor": "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S01",
+      "name": "View-only sharing",
+      "dependsOn": [],
+      "status": "pending",
+      "fis": "s01-view-only-sharing.md",
+      "completedTaskIds": [],
+      "scope": "Phase 1 MVP: an owner shares a list with a registered user by email, view-only, sees the shares and revokes one; the recipient finds shared lists and reads them; the server refuses every recipient write.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr1-share-a-list-with-a-registered-user",
+        "docs/specs/let-people-share-their-lists/prd.md#fr2-see-and-revoke-a-lists-shares",
+        "docs/specs/let-people-share-their-lists/prd.md#fr3-shared-with-me-lists",
+        "docs/specs/let-people-share-their-lists/prd.md#fr4-view-only-enforcement"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-per-list-access-grant.md",
+        "docs/UBIQUITOUS_LANGUAGE.md"
+      ],
+      "sequencing": null
+    },
+    {
+      "id": "S02",
+      "name": "Editor role",
+      "dependsOn": [
+        "S01"
+      ],
+      "status": "pending",
+      "fis": "s02-editor-role.md",
+      "completedTaskIds": [],
+      "scope": "Phase 2: the owner picks viewer or editor when sharing and can change it later; an editor changes todos but cannot reorder or manage the list.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr5-editor-role"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-per-list-access-grant.md",
+        "docs/UBIQUITOUS_LANGUAGE.md"
+      ],
+      "sequencing": null
+    },
+    {
+      "id": "S03",
+      "name": "Invitations",
+      "dependsOn": [
+        "S02"
+      ],
+      "status": "pending",
+      "fis": "s03-invitations.md",
+      "completedTaskIds": [],
+      "scope": "Phase 2: sharing to an email with no account stores a pending invitation with the chosen role, which becomes a share when that email registers.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr6-invitations-for-people-without-an-account"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-per-list-access-grant.md",
+        "docs/UBIQUITOUS_LANGUAGE.md"
+      ],
+      "sequencing": "Consumes the role picker and role values of story S02: an invitation carries the role it becomes a share with."
+    },
+    {
+      "id": "S04",
+      "name": "Todo assignment",
+      "dependsOn": [
+        "S02"
+      ],
+      "status": "pending",
+      "fis": "s04-todo-assignment.md",
+      "completedTaskIds": [],
+      "scope": "Phase 3: an owner or editor assigns a todo to one person with access to its list, shown on the todo and cleared when that person's share is revoked.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr7-todo-assignment"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-per-list-access-grant.md",
+        "docs/UBIQUITOUS_LANGUAGE.md"
+      ],
+      "sequencing": "Consumes the editor role of story S02, since an editor may assign."
+    },
+    {
+      "id": "S05",
+      "name": "Notifications",
+      "dependsOn": [
+        "S03",
+        "S04"
+      ],
+      "status": "pending",
+      "fis": "s05-notifications.md",
+      "completedTaskIds": [],
+      "scope": "Phase 3: in-app notices on the next page load for a list shared with the user, access revoked and a todo assigned to the user, with an unread count that clears when read.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr8-notifications"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-per-list-access-grant.md",
+        "docs/UBIQUITOUS_LANGUAGE.md"
+      ],
+      "sequencing": "Hooks the events of story S04 (assignment) and, through story S03, the share an invitation becomes; share and revoke come from story S01."
+    }
+  ]
+}

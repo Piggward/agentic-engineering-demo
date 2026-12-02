@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Agentic Software Engineering 2026 · kursen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+<style>
+  /* IT-HUSET tokens – mirrored from the design system's colors_and_type.css, same set as caseathon.html */
+  :root {
+    --green-900:#11251A; --green-800:#183322; --green-700:#21452C; --green-500:#3E6E48; --green-100:#DFEAE1; --green-50:#F2F6F3;
+    --rust-600:#A74F1C; --rust-500:#C46326; --rust-300:#E29A63; --rust-100:#F6E1D1; --rust-50:#FBF3ED;
+    --red-500:#EE283B; --red-50:#FFF0F2; --red-700:#9A1322;
+    --cream-50:#FBF8F3; --cream-100:#F5F0E7; --cream-200:#E9E1D2; --cream-300:#D4C9B3;
+    --ink:#1A140E; --ink-500:#5E564C; --ink-400:#8A8075;
+    --tint-sage:#EEF1E5; --tint-peach:#FBEAE0; --tint-teal:#E4EEEE; --tint-lavender:#ECE9F5;
+    --sage-deep:#3E6E48; --peach-deep:#C46326; --teal-deep:#4F8A8B; --lavender-deep:#6E63B5;
+    --line:rgba(26,20,14,.10); --line-strong:rgba(26,20,14,.18); --line-on-dark:rgba(251,248,243,.14);
+    --font-display:'Outfit','Inter',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;
+    --font-body:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI','Helvetica Neue',sans-serif;
+    --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--cream-50);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;font-feature-settings:'ss01','cv01'}
+  h1,h2,h3,h4{font-family:var(--font-display);font-weight:600;color:var(--ink);letter-spacing:-.02em;text-wrap:balance;margin:0}
+  h1{font-size:clamp(44px,6vw,72px);line-height:1.04;letter-spacing:-.025em}
+  h2{font-size:clamp(32px,4vw,48px);line-height:1.08}
+  h3{font-size:28px;line-height:1.15}
+  p{margin:0 0 16px;text-wrap:pretty}
+  a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+  a:hover{color:var(--rust-500);text-decoration-color:var(--rust-500)}
+  code{font-family:var(--font-mono);font-size:.9em;background:var(--cream-100);padding:.08em .35em;border-radius:4px;color:var(--green-700)}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 32px}
+  .eyebrow{font-family:var(--font-display);font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--rust-500);margin:0 0 20px}
+  .lead{font-size:20px;line-height:1.5;color:var(--ink-500);max-width:640px}
+  section.block{padding:96px 0}
+  .head{margin-bottom:48px;max-width:880px}
+  .head h2{margin-bottom:16px}
+  .head .lead{margin:0}
+  .rule{border:0;border-top:1px solid var(--line);margin:0}
+  .sub{margin:56px 0 16px}
+  .note{color:var(--ink-500);font-size:15px}
+
+  /* nav */
+  .nav-wrap{border-bottom:1px solid var(--line);background:var(--cream-50);position:sticky;top:0;z-index:20}
+  .nav{max-width:1280px;margin:0 auto;padding:18px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+  .nav img{display:block;height:28px;width:auto}
+  .nav .items{display:flex;gap:24px;flex-wrap:wrap;justify-content:flex-end}
+  .nav .items a{font-size:15px;font-weight:500;text-decoration:none;position:relative;padding:4px 0}
+  .nav .items a:hover{color:var(--rust-500)}
+  .nav .items a.is-active::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--rust-500)}
+
+  /* hero */
+  .hero{padding:88px 0 96px}
+  .hero .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:80px;align-items:center}
+  .hero h1{margin:0 0 28px}
+  .hero .lead{margin:0 0 32px}
+  .hero .facts{display:flex;gap:12px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:9999px;padding:8px 14px;font-family:var(--font-mono);font-size:13px;color:var(--ink-500);background:#fff}
+  .pill b{color:var(--ink);font-weight:500}
+  .visual{background:var(--green-900);color:var(--cream-50);border-radius:24px;padding:48px 44px;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:28px}
+  .visual::after{content:'';position:absolute;top:28px;right:28px;width:14px;height:14px;border-radius:50%;background:var(--red-500)}
+  .visual .v-eyebrow{font-family:var(--font-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--rust-300)}
+  .visual h3{color:var(--cream-50);font-size:34px;line-height:1.1}
+  .visual ol{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px;color:rgba(251,248,243,.82)}
+  .visual ol li{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:baseline;padding-top:10px;border-top:1px solid var(--line-on-dark)}
+  .visual ol li span:first-child{font-family:var(--font-mono);font-size:12px;color:var(--rust-300)}
+  .visual .footnote{font-size:14px;color:rgba(251,248,243,.62)}
+
+  /* rows – docmap style */
+  .rows{border-top:2px solid var(--ink);margin:0;padding:0;list-style:none}
+  .rows li{display:grid;grid-template-columns:72px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .rows li .idx{font-family:var(--font-mono);font-size:13px;color:var(--rust-500)}
+  .rows li b{font-family:var(--font-display);font-weight:600;font-size:18px;display:block;margin-bottom:4px;letter-spacing:-.01em}
+  .rows li p{margin:0;color:var(--ink-500);font-size:15px}
+
+  /* compare table – right-sizing */
+  .compare{background:#fff;border:1px solid var(--line);border-radius:24px;overflow-x:auto}
+  .compare table{width:100%;min-width:640px;border-collapse:collapse;font-size:16px}
+  .compare th,.compare td{text-align:left;vertical-align:top;padding:18px 24px;border-bottom:1px solid var(--line)}
+  .compare tr:last-child td{border-bottom:0}
+  .compare th{font-family:var(--font-display);font-weight:600;font-size:18px;letter-spacing:-.01em;padding-top:22px;border-bottom:5px solid var(--green-500)}
+  .compare th small{display:block;font-family:var(--font-mono);font-weight:400;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:6px;color:var(--green-500)}
+  .compare td:first-child,.compare th:first-child{background:var(--cream-100);font-family:var(--font-display);font-weight:600;width:22%;color:var(--ink)}
+  .compare th:first-child{border-bottom-color:var(--ink-400)}
+  .compare td:nth-child(2){width:44%}
+  .compare td:nth-child(3){color:var(--ink-500)}
+  .compare tbody tr:hover td{background-color:rgba(26,20,14,.03)}
+  .compare tbody tr:hover td:first-child{background:var(--cream-200)}
+
+  /* the loop – ten steps, one panel */
+  .loop{margin:0 0 24px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:10px 6px;align-items:center}
+  .loop li{display:flex;align-items:center;gap:6px}
+  .loop li+li::before{content:'→';font-family:var(--font-mono);font-size:14px;color:var(--ink-400)}
+  .step{display:inline-flex;align-items:baseline;gap:8px;border:1px solid var(--line-strong);background:#fff;border-radius:9999px;padding:9px 16px 9px 14px;font-family:var(--font-body);font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;transition:background 120ms ease,color 120ms ease,border-color 120ms ease}
+  .step i{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--rust-500)}
+  .step:hover{border-color:var(--ink)}
+  .step:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(196,99,38,.35)}
+  .step.is-active{background:var(--green-900);color:var(--cream-50);border-color:var(--green-900)}
+  .step.is-active i{color:var(--rust-300)}
+
+  /* detail panel – shared by the loop and the days */
+  .panel{scroll-margin-top:84px;display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;background:#fff;border-radius:24px;padding:36px 40px;border-left:5px solid var(--rust-500)}
+  .panel .kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--rust-500);margin:0 0 10px}
+  .panel h3{margin:0 0 14px}
+  .panel .desc{font-size:16px;color:var(--ink-500);margin:0 0 18px}
+  .panel .result{margin:0 0 18px;padding:14px 18px 15px;background:var(--cream-100);border-radius:14px;border-left:4px solid var(--green-500);display:grid;gap:6px}
+  .panel .result .r-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-400);display:inline-flex;align-items:center;gap:6px}
+  .panel .result .r-k svg{width:14px;height:14px}
+  .panel .result p{margin:0;font-size:16px;font-weight:500;line-height:1.45;color:var(--ink)}
+  .panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-size:15px}
+  .panel dt{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-400);padding-top:3px}
+  .panel dd{margin:0;color:var(--ink)}
+  .panel dd a{display:block}
+  .panel ol{margin:0;padding:0;list-style:none;counter-reset:step;display:grid;gap:12px}
+  .panel ol li{counter-increment:step;display:grid;grid-template-columns:36px 1fr;gap:12px;font-size:15px;line-height:1.5;padding-top:12px;border-top:1px solid var(--line)}
+  .panel ol li:first-child{border-top:0;padding-top:0}
+  .panel ol li::before{content:counter(step,decimal-leading-zero);font-family:var(--font-mono);font-size:13px;color:var(--rust-500);padding-top:2px}
+  .panel .steps-title{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-400);margin:0 0 14px}
+
+  /* format cards – rotating tints, top stripe, mono numeral, a + that expands the card in place */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .card{position:relative;border-radius:24px;overflow:hidden;padding:28px 28px 24px;display:flex;flex-direction:column;gap:14px}
+  .card::after{content:'';position:absolute;left:0;right:0;top:0;border-top:4px solid;border-color:inherit}
+  .xp{cursor:pointer;outline:none}
+  .xp:focus-visible{box-shadow:0 0 0 3px rgba(196,99,38,.35)}
+  .card:nth-child(1){background:var(--rust-50);border-color:var(--rust-600);color:var(--rust-600)}
+  .card:nth-child(2){background:var(--red-50);border-color:var(--red-700);color:var(--red-700)}
+  .card:nth-child(3){background:var(--cream-100);border-color:var(--ink-500);color:var(--ink-500)}
+  .card:nth-child(4){background:var(--green-50);border-color:var(--green-700);color:var(--green-700)}
+  .card:nth-child(5){background:var(--tint-teal);border-color:var(--teal-deep);color:var(--teal-deep)}
+  .card:nth-child(6){background:var(--tint-lavender);border-color:var(--lavender-deep);color:var(--lavender-deep)}
+  .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .card .num{font-family:var(--font-mono);font-size:26px;font-weight:500;color:inherit}
+  .card .when{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:inherit;opacity:.85;text-align:right}
+  .card h3{font-size:26px;line-height:1.12;color:var(--ink)}
+  .card .file{font-family:var(--font-mono);font-size:13px;color:var(--ink);background:rgba(255,255,255,.7);border-radius:8px;padding:5px 10px;align-self:flex-start;margin:-4px 0 0}
+  .card .teaser{margin:0;font-size:15px;line-height:1.5;color:var(--ink-500)}
+  .xp .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows 360ms cubic-bezier(.2,.7,.2,1)}
+  .xp.is-open .more{grid-template-rows:1fr}
+  @media (prefers-reduced-motion:reduce){.xp .more{transition:none}}
+  .xp .more-in{min-height:0;overflow:hidden;display:grid;gap:12px;font-size:15px;line-height:1.5;color:var(--ink)}
+  .xp .more-in p{margin:0}
+  .xp .more-in code{font-family:var(--font-mono);font-size:13px}
+  .xp .tpl{font-family:var(--font-mono);font-size:12.5px;line-height:1.5;color:var(--ink);background:rgba(255,255,255,.7);border-radius:10px;padding:10px 12px;margin:0;white-space:pre-wrap}
+  .xp .plus{margin-top:auto;align-self:flex-end;display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:inherit}
+  .xp .plus i{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:1.5px solid currentColor;transition:transform 360ms ease,background 120ms ease}
+  .xp .plus svg{width:14px;height:14px}
+  .xp:hover .plus i,.xp:focus-visible .plus i{background:rgba(255,255,255,.6)}
+  .xp.is-open .plus i{transform:rotate(45deg)}
+  .xp .plus .l-open{display:none}
+  .xp.is-open .plus .l-open{display:inline}
+  .xp.is-open .plus .l-closed{display:none}
+  @media print{.xp .more{grid-template-rows:1fr}.xp .plus{display:none}}
+
+  /* the days – one lane per day, moments in order; clock times come later from the DAYS data */
+  .day{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px 24px 24px}
+  .day+.day{margin-top:16px}
+  .day .dh{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .day .dk{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--rust-500)}
+  .day h3{font-size:20px;line-height:1.2;letter-spacing:-.01em}
+  .track{display:grid;grid-auto-flow:column;gap:8px;margin-top:16px}
+  .it{font:inherit;text-align:left;border-radius:14px;border:1px solid var(--line-strong);padding:12px 14px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:132px;position:relative;color:var(--ink);background:var(--cream-100)}
+  .it:hover{border-color:var(--ink)}
+  .it:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(196,99,38,.35)}
+  .it.case{background:var(--tint-teal)}
+  .it.r{background:var(--green-900);color:var(--cream-50);border-color:var(--green-900)}
+  .it.r::after{content:'';position:absolute;top:14px;right:14px;width:9px;height:9px;border-radius:50%;background:var(--red-500)}
+  .it.is-active{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .it.r.is-active{box-shadow:0 0 0 3px var(--rust-300)}
+  .it .t{font-family:var(--font-mono);font-size:11px;color:var(--ink-500)}
+  .it.r .t{color:var(--rust-300)}
+  .it .n{font-family:var(--font-display);font-weight:600;font-size:16px;line-height:1.15}
+  .it.r .n{font-size:24px;letter-spacing:-.01em}
+  .it .g{display:flex;gap:4px;flex-wrap:wrap}
+  .it .g span{font-family:var(--font-mono);font-size:10.5px;border-radius:9999px;padding:1px 7px;background:#fff;color:var(--green-700);border:1px solid var(--line-strong)}
+  .it.r .g span{background:transparent;color:var(--cream-50);border-color:var(--line-on-dark)}
+  .it .res{font-family:var(--font-mono);font-size:11px;line-height:1.35;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+  .it.r .res{border-top-color:var(--line-on-dark);color:rgba(251,248,243,.82)}
+  .fig-hint{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--ink-400);margin:14px 0 24px}
+  .fig-hint b{font-weight:500;color:var(--rust-500)}
+
+  /* versus – two layers, team roles */
+  .versus{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .versus.three{grid-template-columns:repeat(3,1fr)}
+  .vs{border-radius:24px;padding:32px;overflow:hidden;position:relative;background:#fff}
+  .vs::after{content:'';position:absolute;left:0;right:0;top:0;border-top:4px solid;border-color:inherit}
+  .vs .k{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:inherit;margin:0 0 12px}
+  .vs h3{color:var(--ink);margin-bottom:12px;font-size:24px}
+  .vs p{color:var(--ink-500);font-size:15px;margin:0}
+  .vs.table{border-color:var(--teal-deep);color:var(--teal-deep)}
+  .vs.room{background:var(--green-900);border-color:var(--red-500);color:var(--rust-300)}
+  .vs.room h3{color:var(--cream-50)}
+  .vs.room p{color:rgba(251,248,243,.78)}
+  .vs.def{border-color:var(--sage-deep);color:var(--sage-deep)}
+  .vs.bld{border-color:var(--teal-deep);color:var(--teal-deep)}
+  .vs.all{border-color:var(--lavender-deep);color:var(--lavender-deep)}
+
+  /* gates */
+  .gates{border-top:2px solid var(--ink);margin:0;padding:0;list-style:none}
+  .gates li{display:grid;grid-template-columns:200px 1fr 1fr;gap:28px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .gates .gid{font-family:var(--font-mono);font-size:13px;color:var(--rust-500);display:block}
+  .gates .gname{font-family:var(--font-display);font-weight:600;font-size:20px;letter-spacing:-.01em;display:block;margin:2px 0 8px}
+  .gates .gmeta{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-500);display:flex;gap:6px;flex-wrap:wrap}
+  .gates .gmeta span{border:1px solid var(--line-strong);border-radius:9999px;padding:1px 8px;background:#fff}
+  .gates .gmeta span.rr{background:var(--green-900);color:var(--cream-50);border-color:var(--green-900)}
+  .gates .lbl{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-400);margin:0 0 6px}
+  .gates p{margin:0;font-size:15px}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
+  .rules div{background:var(--rust-50);border-left:4px solid var(--rust-500);border-radius:14px;padding:16px 18px;font-size:15px}
+  .rules b{font-family:var(--font-display);font-weight:600;font-size:17px;display:block;margin-bottom:4px}
+
+  .checklist{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px}
+  .checklist li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+  .checklist li svg{width:18px;height:18px;margin-top:3px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+
+  /* tinted surfaces */
+  .surface-sage{background:var(--tint-sage)}
+  .surface-peach{background:var(--tint-peach)}
+  .surface-teal{background:var(--tint-teal)}
+  .surface-sage .eyebrow{color:var(--sage-deep)}
+  .surface-peach .eyebrow{color:var(--peach-deep)}
+  .surface-teal .eyebrow{color:var(--teal-deep)}
+
+  /* closing – forest */
+  .closing{background:var(--green-900);color:var(--cream-50);padding:96px 0 72px}
+  .closing .eyebrow{color:var(--rust-300)}
+  .closing h2{color:var(--cream-50);margin-bottom:20px}
+  .closing p{color:rgba(251,248,243,.78)}
+  .closing .grid{display:grid;grid-template-columns:1fr 1fr;gap:80px}
+  .closing .contacts{margin:0;padding:0;list-style:none}
+  .closing .contacts li{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line-on-dark);font-size:16px}
+  .closing .contacts li:last-child{border-bottom:1px solid var(--line-on-dark)}
+  .closing .contacts .k{font-family:var(--font-mono);font-size:13px;color:var(--rust-300);padding-top:2px}
+  .closing a{color:var(--cream-50);text-decoration-color:var(--line-on-dark)}
+  .closing a:hover{color:var(--rust-300);text-decoration-color:var(--rust-300)}
+  .closing code{background:rgba(251,248,243,.1);color:var(--cream-50)}
+  .footer{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-top:64px;padding-top:24px;border-top:1px solid var(--line-on-dark);font-size:13px;color:rgba(251,248,243,.6)}
+  .footer img{height:24px;width:auto;display:block}
+
+  @media (max-width:1100px){.nav .items{display:none}}
+  @media (max-width:980px){
+    .hero .grid,.panel,.versus,.versus.three,.two,.closing .grid,.rules{grid-template-columns:1fr;gap:24px}
+    .cards{grid-template-columns:1fr 1fr}
+    .gates li{grid-template-columns:1fr;gap:12px}
+  }
+  @media (max-width:860px){
+    .track{grid-auto-flow:row;grid-template-columns:1fr !important}
+    .it{min-height:0}
+  }
+  @media (max-width:640px){
+    .wrap{padding:0 20px}
+    .cards{grid-template-columns:1fr}
+    section.block{padding:64px 0}
+    .hero{padding:56px 0 64px}
+    .visual{padding:36px 28px}
+    .panel{padding:28px 24px}
+    .rows li{grid-template-columns:44px 1fr;gap:14px}
+    .closing .contacts li{grid-template-columns:1fr;gap:4px}
+    .compare th,.compare td{padding:14px;font-size:14px}
+  }
+</style>
+
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Sektioner">
+    <a href="#top" aria-label="IT-HUSET"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABmcAAAE+CAYAAAB4AsQxAAAACXBIWXMAAC4jAAAuIwF4pT92AAAyAWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS42LWMxNDUgNzkuMTYzNDk5LCAyMDE4LzA4LzEzLTE2OjQwOjIyICAgICAgICAiPiA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPiA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnhtcD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczpzdEV2dD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL3NUeXBlL1Jlc291cmNlRXZlbnQjIiB4bWxuczppbGx1c3RyYXRvcj0iaHR0cDovL25zLmFkb2JlLmNvbS9pbGx1c3RyYXRvci8xLjAvIiB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgeG1sbnM6c3REaW09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9EaW1lbnNpb25zIyIgeG1sbnM6eG1wRz0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL2cvIiB4bWxuczpwaG90b3Nob3A9Imh0dHA6Ly9ucy5hZG9iZS5jb20vcGhvdG9zaG9wLzEuMC8iIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiB4bXA6Q3JlYXRvclRvb2w9IkFkb2JlIElsbHVzdHJhdG9yIENTMyIgeG1wOkNyZWF0ZURhdGU9IjIwMTAtMDktMDFUMTQ6MDg6MjQrMDI6MDAiIHhtcDpNb2RpZnlEYXRlPSIyMDE5LTEwLTA0VDE0OjEzOjE3KzAyOjAwIiB4bXA6TWV0YWRhdGFEYXRlPSIyMDE5LTEwLTA0VDE0OjEzOjE3KzAyOjAwIiB4bXBNTTpEb2N1bWVudElEPSJhZG9iZTpkb2NpZDpwaG90b3Nob3A6YzU1NGRhNGYtMmQzMC1kZjRjLWJmODYtZTc3Y2FiNzlmMzE5IiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjU3MTY3YWRkLWVjMTYtNDVkZS1iMDQ5LTVmMWI4MzFhMzgyYyIgeG1wTU06T3JpZ2luYWxEb2N1bWVudElEPSJ1dWlkOjIzQjAwRUFFNENCN0RGMTE4NDE2QTJBQTA4RUY3MEVGIiBpbGx1c3RyYXRvcjpTdGFydHVwUHJvZmlsZT0iUHJpbnQiIHhtcFRQZzpOUGFnZXM9IjEiIHhtcFRQZzpIYXNWaXNpYmxlVHJhbnNwYXJlbmN5PSJGYWxzZSIgeG1wVFBnOkhhc1Zpc2libGVPdmVycHJpbnQ9IlRydWUiIHBob3Rvc2hvcDpDb2xvck1vZGU9IjMiIHBob3Rvc2hvcDpJQ0NQcm9maWxlPSJzUkdCIElFQzYxOTY2LTIuMSI+IDxkYzp0aXRsZT4gPHJkZjpBbHQ+IDxyZGY6bGkgeG1sOmxhbmc9IngtZGVmYXVsdCI+VXRza3JpZnQ8L3JkZjpsaT4gPC9yZGY6QWx0PiA8L2RjOnRpdGxlPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDozMDYwZGE5Mi0xODcwLTQxODYtOGIwOC01ZjgzOTYyOGY4ZTUiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MzA2MGRhOTItMTg3MC00MTg2LThiMDgtNWY4Mzk2MjhmOGU1IiBzdFJlZjpvcmlnaW5hbERvY3VtZW50SUQ9InV1aWQ6MjNCMDBFQUU0Q0I3REYxMTg0MTZBMkFBMDhFRjcwRUYiLz4gPHhtcE1NOkhpc3Rvcnk+IDxyZGY6U2VxPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGFwcGxpY2F0aW9uL3Bvc3RzY3JpcHQgdG8gaW1hZ2UvZXBzZiIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0ic2F2ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6MzA2MGRhOTItMTg3MC00MTg2LThiMDgtNWY4Mzk2MjhmOGU1IiBzdEV2dDp3aGVuPSIyMDE5LTEwLTA0VDE0OjEzOjE3KzAyOjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxOSAoTWFjaW50b3NoKSIgc3RFdnQ6Y2hhbmdlZD0iLyIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGFwcGxpY2F0aW9uL3Bvc3RzY3JpcHQgdG8gaW1hZ2UvcG5nIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJkZXJpdmVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJjb252ZXJ0ZWQgZnJvbSBpbWFnZS9lcHNmIHRvIGltYWdlL3BuZyIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0ic2F2ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6NTcxNjdhZGQtZWMxNi00NWRlLWIwNDktNWYxYjgzMWEzODJjIiBzdEV2dDp3aGVuPSIyMDE5LTEwLTA0VDE0OjEzOjE3KzAyOjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxOSAoTWFjaW50b3NoKSIgc3RFdnQ6Y2hhbmdlZD0iLyIvPiA8L3JkZjpTZXE+IDwveG1wTU06SGlzdG9yeT4gPHhtcFRQZzpNYXhQYWdlU2l6ZSBzdERpbTp3PSIyOTcuMDAwMDI0IiBzdERpbTpoPSIyMDkuOTk5OTk0IiBzdERpbTp1bml0PSJNaWxsaW1ldGVycyIvPiA8eG1wVFBnOlBsYXRlTmFtZXM+IDxyZGY6U2VxPiA8cmRmOmxpPk1hZ2VudGE8L3JkZjpsaT4gPHJkZjpsaT5ZZWxsb3c8L3JkZjpsaT4gPHJkZjpsaT5CbGFjazwvcmRmOmxpPiA8L3JkZjpTZXE+IDwveG1wVFBnOlBsYXRlTmFtZXM+IDx4bXBUUGc6U3dhdGNoR3JvdXBzPiA8cmRmOlNlcT4gPHJkZjpsaT4gPHJkZjpEZXNjcmlwdGlvbiB4bXBHOmdyb3VwTmFtZT0iU3RhbmRhcmRmw6RyZ3J1dGVncnVwcCIgeG1wRzpncm91cFR5cGU9IjAiPiA8eG1wRzpDb2xvcmFudHM+IDxyZGY6U2VxPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iVml0IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iU3ZhcnQiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjEwMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkNNWUsgUsO2ZCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjEwMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIEd1bCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMDAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQ01ZSyBHcsO2biIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjEwMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIEN5YW4iIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjEwMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkNNWUsgQmzDpSIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMDAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIE1hZ2VudGEiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTUgTT0xMDAgWT05MCBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIxNC45OTk5OTgiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTAgTT05MCBZPTg1IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iOTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iODUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0wIE09ODAgWT05NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjgwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9Ijk1LjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTUwIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iNTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTM1IFk9ODUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIzNS4wMDAwMDQiIHhtcEc6eWVsbG93PSI4NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTUgTT0wIFk9OTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1LjAwMDAwMSIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MjAgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTkuOTk5OTk4IiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNTAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzUuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9ODUgTT0xMCBZPTEwMCBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI4NS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMTAuMDAwMDAyIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTkwIE09MzAgWT05NSBLPTMwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI5MC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzAuMDAwMDAyIiB4bXBHOnllbGxvdz0iOTUuMDAwMDAwIiB4bXBHOmJsYWNrPSIzMC4wMDAwMDIiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0wIFk9NzUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI3NS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSI3NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTgwIE09MTAgWT00NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjgwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMC4wMDAwMDIiIHhtcEc6eWVsbG93PSI0NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTcwIE09MTUgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjE0Ljk5OTk5OCIgeG1wRzp5ZWxsb3c9IjAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz04NSBNPTUwIFk9MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49Ijg1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSI1MC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTAwIE09OTUgWT01IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI5NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI1LjAwMDAwMSIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTAwIE09MTAwIFk9MjUgSz0yNSIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMDAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMjUuMDAwMDAwIiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0xMDAgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzUuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT0xMDAgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNTAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MzUgTT0xMDAgWT0zNSBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzNS4wMDAwMDQiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjM1LjAwMDAwNCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTEwIE09MTAwIFk9NTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIxMC4wMDAwMDIiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjUwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTk1IFk9MjAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI5NS4wMDAwMDAiIHhtcEc6eWVsbG93PSIxOS45OTk5OTgiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTI1IE09MjUgWT00MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjI1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSIyNS4wMDAwMDAiIHhtcEc6eWVsbG93PSIzOS45OTk5OTYiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTQwIE09NDUgWT01MCBLPTUiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI0NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI1MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjUuMDAwMDAxIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTUwIE09NTAgWT02MCBLPTI1IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1MC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iNTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iNjAuMDAwMDA0IiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTUgTT02MCBZPTY1IEs9NDAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjU1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSI2MC4wMDAwMDQiIHhtcEc6eWVsbG93PSI2NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjM5Ljk5OTk5NiIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0yNSBNPTQwIFk9NjUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIyNS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzkuOTk5OTk2IiB4bXBHOnllbGxvdz0iNjUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0zMCBNPTUwIFk9NzUgSz0xMCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMzAuMDAwMDAyIiB4bXBHOm1hZ2VudGE9IjUwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9Ijc1LjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTM1IE09NjAgWT04MCBLPTI1IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzNS4wMDAwMDQiIHhtcEc6bWFnZW50YT0iNjAuMDAwMDA0IiB4bXBHOnllbGxvdz0iODAuMDAwMDAwIiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NDAgTT02NSBZPTkwIEs9MzUiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI2NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI5MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjM1LjAwMDAwNCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz00MCBNPTcwIFk9MTAwIEs9NTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI3MC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMDAuMDAwMDAwIiB4bXBHOmJsYWNrPSI1MC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT03MCBZPTgwIEs9NzAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjUwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI3MC4wMDAwMDAiIHhtcEc6eWVsbG93PSI4MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjcwLjAwMDAwMCIvPiA8L3JkZjpTZXE+IDwveG1wRzpDb2xvcmFudHM+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpsaT4gPHJkZjpsaT4gPHJkZjpEZXNjcmlwdGlvbiB4bXBHOmdyb3VwTmFtZT0iRsOkcmdncnVwcCBmw7ZyIHV0c2tyaWZ0IiB4bXBHOmdyb3VwVHlwZT0iMSI+IDx4bXBHOkNvbG9yYW50cz4gPHJkZjpTZXE+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTAgTT0zMCBZPTcwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzAuMDAwMDAyIiB4bXBHOnllbGxvdz0iNzAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz01IE09NzAgWT05MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjUuMDAwMDAxIiB4bXBHOm1hZ2VudGE9IjcwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NSBNPTkwIFk9NzUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1LjAwMDAwMSIgeG1wRzptYWdlbnRhPSI5MC4wMDAwMDAiIHhtcEc6eWVsbG93PSI3NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTMwIE09MCBZPTk1IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMzAuMDAwMDAyIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iOTUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz02MCBNPTUgWT05NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjYwLjAwMDAwNCIgeG1wRzptYWdlbnRhPSI1LjAwMDAwMSIgeG1wRzp5ZWxsb3c9Ijk1LjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MzAgTT0wIFk9MTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzMC4wMDAwMDIiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMC4wMDAwMDIiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTYwIE09MTAgWT01IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNjAuMDAwMDA0IiB4bXBHOm1hZ2VudGE9IjEwLjAwMDAwMiIgeG1wRzp5ZWxsb3c9IjUuMDAwMDAxIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz04MCBNPTUgWT0xMCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjgwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI1LjAwMDAwMSIgeG1wRzp5ZWxsb3c9IjEwLjAwMDAwMiIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPC9yZGY6U2VxPiA8L3htcEc6Q29sb3JhbnRzPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6bGk+IDxyZGY6bGk+IDxyZGY6RGVzY3JpcHRpb24geG1wRzpncm91cE5hbWU9Ikdyw6Vza2FsYSIgeG1wRzpncm91cFR5cGU9IjEiPiA8eG1wRzpDb2xvcmFudHM+IDxyZGY6U2VxPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz0xMDAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjI1NSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz05MCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iMjI5Ii8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTgwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIyMDMiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9NzAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjE3OCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz02MCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iMTUyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTUwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIxMjciLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9NDAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjEwMSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz0zMCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iNzYiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9MjAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjUwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTEwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIyNSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz01IiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIxMiIvPiA8L3JkZjpTZXE+IDwveG1wRzpDb2xvcmFudHM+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" alt="IT-HUSET"></a>
+    <div class="items">
+      <a href="#kursen">Kursen</a>
+      <a href="#loopen">Loopen</a>
+      <a href="#formatet">Formatet</a>
+      <a href="#dagarna">Dagarna</a>
+      <a href="#gates">Gates</a>
+      <a href="#teamen">Teamen</a>
+      <a href="#caset">Caset</a>
+      <a href="#bedomning">Bedömningen</a>
+    </div>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">Agentic Software Engineering 2026 · tre dagar · IT-HUSET</div>
+      <h1>Processen är produkten</h1>
+      <p class="lead">Ert team tar ett case från brief till shippad PR, med AndThen som stöd genom hela loopen. Det som bedöms är spåret av artefakter och de gates ni har passerat, inte hur snygg appen blev. Och vem som helst i teamet ska kunna förklara besluten vid en whiteboard.</p>
+      <div class="facts">
+        <span class="pill"><b>2–3 h</b> förberedelsepass</span>
+        <span class="pill"><b>3</b> dagar</span>
+        <span class="pill"><b>2–4</b> per team</span>
+        <span class="pill"><b>C1–C5</b> gates vid bordet</span>
+        <span class="pill"><b>R1–R5</b> redovisningar</span>
+      </div>
+    </div>
+    <aside class="visual" aria-label="Kortversionen">
+      <div class="v-eyebrow">Kortversionen</div>
+      <h3>Arbetsflödet avgör utfallet, inte modellen.</h3>
+      <ol>
+        <li><span>01</span><span>Alla lär sig processen själva. Ingen sitter bredvid och tittar på.</span></li>
+        <li><span>02</span><span>Teamet fattar besluten. Agenterna och AndThen hjälper er att fatta dem och att förstå vad som ska byggas.</span></li>
+        <li><span>03</span><span>Facilitatorn slumpar vem som förklarar, vid bordet och inför rummet. Alla måste kunna svara.</span></li>
+      </ol>
+      <div class="footnote">Kursen stöder Claude Code, Codex CLI och GitHub Copilot CLI. Alla installerar senaste release av AndThen.</div>
+    </aside>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="block" id="kursen">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Kursen</div>
+      <h2>En loop från idé till förvaltning, i den storlek arbetet kräver</h2>
+      <p class="lead">Ni lär er en loop, inte ett verktyg: rama in, förtydliga, designa, planera, implementera, verifiera, granska, åtgärda, shippa och förvalta. Efter kursen kan ni ta en verklig ändring från idé till shippad PR med plan, bevis, granskningsrapport och ett motiverat dimensioneringsval.</p>
+    </div>
+    <ol class="rows" style="max-width:820px">
+      <li><span class="idx">01</span><div><b>Alla lär sig processen själva</b><p>Var och en kör skills, läser artefakterna och godkänner dem. Rollerna roterar per story, så ingen blir den som bara tittar på.</p></div></li>
+      <li><span class="idx">02</span><div><b>Teamet fattar besluten</b><p>Agenterna och AndThen tar fram frågor, alternativ och underlag. Valet och motiveringen är ert.</p></div></li>
+      <li><span class="idx">03</span><div><b>Ownership och accountability</b><p>Alla ska kunna förklara och motivera besluten, lösningen och dess trade-offs vid en whiteboard. Därför slumpas talaren, så att ingen kan låta någon annan bära förståelsen.</p></div></li>
+      <li><span class="idx">04</span><div><b>Processen är produkten</b><p>Appen visar att spåret höll, men det är inte appen som är målet. Ett halvfärdigt case med alla gates passerade är ett bättre utfall än en snygg app som hoppade över C2.</p></div></li>
+    </ol>
+
+    <h3 class="sub">Dimensionering: hur mycket struktur förtjänar arbetet?</h3>
+    <div class="compare">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Arbetets storlek</th>
+            <th scope="col">Väg genom loopen<small>AndThen</small></th>
+            <th scope="col">Design<small>designdrag</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Fix på en mening</td><td><code>implement-fix</code> → <code>ship</code>. Okänd orsak eller trasigt bygge: <code>triage</code> först.</td><td>Ingen.</td></tr>
+          <tr><td>En riktig feature</td><td>[<code>clarify</code> →] <code>plan</code> → <code>exec-plan</code> → <code>review --fix</code> → <code>ship</code>. En story, en FIS.</td><td>Avgör vägvalet i en ADR med dörrtyp och namnge termerna: <code>decide</code>, <code>domain --mode glossary</code>.</td></tr>
+          <tr><td>Flera features eller en MVP</td><td>[<code>clarify</code> →] <code>plan</code> ger flera stories med en FIS var. En story per färsk session, sedan <code>review --fix</code> och <code>ship</code>.</td><td>Domain Map och event storming om domänen är ny. Aldrig obligatoriskt: att avgöra om ni ska modellera är en del av det ni ska lära er.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:16px;max-width:820px">Ingångstestet: kan ni inte lista tre acceptanskriterier börjar ni med <code>clarify</code>, annars med <code>plan</code>. Varje team för en dimensioneringslogg med en rad per arbete: storlek, väg och i efterhand rätt, för mycket eller för lite.</p>
+  </div>
+</section>
+
+<section class="block surface-sage" id="loopen">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Loopen</div>
+      <h2>Tio steg, och var playbooken förklarar dem</h2>
+      <p class="lead">Klicka på ett steg för att se vad det innebär, vilka skills i AndThen som stöder det, var det möter er i kursen och vilken sida i playbooken som förklarar det.</p>
+    </div>
+    <ol class="loop" id="loop" aria-label="Loopens steg"></ol>
+    <div class="panel" id="loop-panel" aria-live="polite">
+      <div>
+        <p class="kicker" id="lp-kicker"></p>
+        <h3 id="lp-title"></h3>
+        <p class="desc" id="lp-desc"></p>
+      </div>
+      <div>
+        <dl>
+          <dt>AndThen</dt><dd id="lp-skills"></dd>
+          <dt>I kursen</dt><dd id="lp-course"></dd>
+          <dt>Läs</dt><dd id="lp-read"></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="formatet">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Formatet</div>
+      <h2>Ett förberedelsepass, tre dagar och en avslutning</h2>
+      <p class="lead">Förberedelsepasset ger alla samma grund och en maskin som fungerar före dag 1. Dag 1 lär ut loopen en gång på en exempelapp, och resten av kursen kör ni den på ert case. Öppna ett kort för att se vad som ingår.</p>
+    </div>
+    <div class="cards">
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">01</span><span class="when">2–3 h · inspelat</span></div>
+        <h3>Förberedelsepasset</h3>
+        <code class="file">grönt check</code>
+        <p class="teaser">Föredrag och setup-kontroll före kursen, i ett eller flera pass. Allt spelas in och är förkunskapskrav.</p>
+        <div class="more"><div class="more-in">
+          <p>Varför arbetsflödet avgör, hur LLM:er och harnessar beter sig och var de går fel, vad kontext, skills, subagenter och regelfiler kostar, och var AndThen står bland andra verktyg för spec-driven development.</p>
+          <pre class="tpl">Före passet: eget repo från kursrepots template ·
+installera AndThen · logga in · kör check</pre>
+          <p>Passet slutar med att alla visar grönt <code>check</code>. Den som ligger efter paras med någon som är klar.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad som ingår</span><span class="l-open">Stäng</span></span>
+      </article>
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">02</span><span class="when">Före förberedelsepasset</span></div>
+        <h3>Det du behöver</h3>
+        <code class="file">harness · licens · GitHub</code>
+        <p class="teaser">En av de tre harnessarna med en licens eller ett abonnemang, ett GitHub-konto och ett eget repo från kursrepots template.</p>
+        <div class="more"><div class="more-in">
+          <p><b>Licens.</b> Anställda på IT-HUSET använder företagets teamabonnemang på Claude (premium seats), som gäller Claude Code. Externa deltagare tar med egen licens eller eget abonnemang, och den som kör Codex CLI eller Copilot CLI står själv för kvoten där. Tre dagar med <code>exec-plan</code> tömmer en vanlig Pro-kvot, så välj en plan med hög kvot.</p>
+          <p><b>GitHub.</b> Ett konto med <code>gh</code> inloggat, eftersom push och PR måste fungera från dag 1. Skapa ett eget repo från kursrepot med <b>Use this template</b> på GitHub, så sparas det du gör i grundpasset.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad du behöver</span><span class="l-open">Stäng</span></span>
+      </article>
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">03</span><span class="when">Grundpass + casestart</span></div>
+        <h3>Dag 1</h3>
+        <code class="file">PR · handoff · casestart</code>
+        <p class="teaser">Större delen av dagen går ni hela loopen en gång på exempelappen. Sist startar ni ert case.</p>
+        <div class="more"><div class="more-in">
+          <p>Grundpasset tar en feature, delade listor i <code>todo-app</code>, genom stegen F1–F7 och slutar i en PR och en <code>handoff</code>. Korta inslag under dagen tar upp ämnen som att jobba som arkitekt, och inslaget om arkitektrollen ligger före F3. Sedan får ni case-briefen, skapar teamets repo och kör F1 där, så att repot är grönt när dag 2 börjar.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad som ingår</span><span class="l-open">Stäng</span></span>
+      </article>
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">04</span><span class="when">Case-dagen</span></div>
+        <h3>Dag 2</h3>
+        <code class="file">C1–C4 · R1–R3</code>
+        <p class="teaser">Målet är en första PR som har passerat C2–C4. Det är dagen då frestelsen att hoppa direkt till kod är störst.</p>
+        <div class="more"><div class="more-in">
+          <p>Morgonen börjar med <code>clarify</code> på briefen, C1 vid bordet och R1 inför rummet. Sedan styr gate-tavlan dagen. Ingen <code>exec-plan</code> före godkänd C2 och ingen <code>ship</code> utan C4. Facilitatorn säger ”visa artefakten”, inte ”visa appen”.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad som ingår</span><span class="l-open">Stäng</span></span>
+      </article>
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">05</span><span class="when">Nästa PR + slutredovisning</span></div>
+        <h3>Dag 3</h3>
+        <code class="file">C2–C4 igen · C5 · R4 · R5</code>
+        <p class="teaser">Nästa plan genom samma gates, sedan slutredovisningen mot bedömningsformen.</p>
+        <div class="more"><div class="more-in">
+          <p>Det som inte fick plats i första PR:en blir nästa plan, inte en större första plan. Ett team som blir klart tidigt tar nästa feature ur backloggen genom samma gates, aldrig polering av en godkänd story.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad som ingår</span><span class="l-open">Stäng</span></span>
+      </article>
+      <article class="card xp" tabindex="0" role="button" aria-expanded="false">
+        <div class="top"><span class="num">06</span><span class="when">Sist på dag 3</span></div>
+        <h3>Avslutningen</h3>
+        <code class="file">efter kursen</code>
+        <p class="teaser">Ni går igenom friktionsloggen, utvärderar dimensioneringen och väljer var sin ändring att göra efter kursen.</p>
+        <div class="more"><div class="more-in">
+          <p>Varje rad i friktionsloggen routas till ett test, en spec, en regelfil eller en skill. Retrospektiven frågar var strukturen var för mycket och var den var för lite. Ni tar med er case-repot på GitHub med PR:erna och plan-paketen.</p>
+        </div></div>
+        <span class="plus"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="l-closed">Vad som ingår</span><span class="l-open">Stäng</span></span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="block surface-peach" id="dagarna">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Dagarna</div>
+      <h2>Tre dagar, fem redovisningar</h2>
+      <p class="lead">Gates godkänns vid bordet när ert team är redo. Redovisningarna R1–R5 ligger fast, och alla team gör dem inför hela rummet. Klicka på ett moment för att se vad som händer och vad som ska vara klart efteråt.</p>
+    </div>
+    <div id="days"></div>
+    <p class="fig-hint"><b>Klicka</b> på ett moment · mörkgrönt är redovisningar inför rummet · klockslagen kommer med tidsplanen</p>
+    <div class="panel" id="day-panel" aria-live="polite">
+      <div>
+        <p class="kicker" id="dp-kicker"></p>
+        <h3 id="dp-title"></h3>
+        <div class="result" id="dp-result">
+          <span class="r-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Klart efteråt</span>
+          <p id="dp-out"></p>
+        </div>
+        <dl>
+          <dt>Vem</dt><dd id="dp-who"></dd>
+          <dt>Gates</dt><dd id="dp-gates"></dd>
+        </dl>
+      </div>
+      <div>
+        <p class="steps-title">Steg</p>
+        <ol id="dp-steps"></ol>
+      </div>
+    </div>
+    <h3 class="sub">Två lager: vid bordet och inför rummet</h3>
+    <div class="versus">
+      <div class="vs table">
+        <p class="k">Gates C1–C5 · i er takt</p>
+        <h3>Facilitatorn godkänner utifrån filerna</h3>
+        <p>När ni är redo går facilitatorn igenom artefakterna vid ert bord och frågar en slumpvis vald person i teamet. Godkända gates förs in på gate-tavlan, som rummet ser.</p>
+      </div>
+      <div class="vs room">
+        <p class="k">Redovisningar R1–R5 · fasta platser</p>
+        <h3>Alla team, som vid en whiteboard</h3>
+        <p>Ni går igenom besluten, den tekniska lösningen, konsekvenserna och trade-offs, och säger vilka gates ni har passerat. Artefakterna är beviset. Har ni inte nått redovisningens gate säger ni var ni står och vad som hindrar er.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="gates">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Gates</div>
+      <h2>Fem gates, och vad som ska finnas vid varje</h2>
+      <p class="lead">C1 och C5 gäller hela caset. C2–C4 gäller varje PR, eftersom AndThen knyter en plan till en gren: en PR är en plan. Sökvägarna är AndThens standard.</p>
+    </div>
+    <ol class="gates">
+      <li>
+        <div><span class="gid">C1</span><span class="gname">Caset inramat</span><span class="gmeta"><span>gäller caset</span><span class="rr">R1</span></span></div>
+        <div><p class="lbl">Ska finnas</p><p>Case-repot på GitHub med grönt <code>check</code>, <code>docs/specs/&lt;slug&gt;/prd.md</code> (eller <code>intent.md</code>) och Proportionality-faktan.</p></div>
+        <div><p class="lbl">Godkänd när</p><p>Det finns minst tre acceptanskriterier, testkommandot körs och dimensioneringsvalet är nedskrivet.</p></div>
+      </li>
+      <li>
+        <div><span class="gid">C2</span><span class="gname">Planen godkänd</span><span class="gmeta"><span>per PR</span><span class="rr">R2</span><span class="rr">R4</span></span></div>
+        <div><p class="lbl">Ska finnas</p><p><code>plan.json</code> och en FIS per story (<code>s{NN}-&lt;namn&gt;.md</code>) i plankatalogen, ADR:erna i <code>docs/adrs/</code>.</p></div>
+        <div><p class="lbl">Godkänd när</p><p>Varje scenario har ett körbart bevis, inget <code>OVERSIZE:</code> är olöst och varje ADR anger dörrtyp. Första planen ryms i en PR på dag 2.</p></div>
+      </li>
+      <li>
+        <div><span class="gid">C3</span><span class="gname">Första storyn grön</span><span class="gmeta"><span>per PR</span><span class="rr">R3</span></span></div>
+        <div><p class="lbl">Ska finnas</p><p>Storyns rad i <code>plan.json</code> markerad som <code>done</code> med <code>verified.summary</code>, storyrapportens <code>Reviewed:</code>-rad, en commit och er reflektion.</p></div>
+        <div><p class="lbl">Godkänd när</p><p><code>verified.summary</code> citerar en körd kontroll (kommando, exitstatus, resultatrad) och nästa FIS är ändrad eller bekräftad. Facilitatorn kör kommandot själv.</p></div>
+      </li>
+      <li>
+        <div><span class="gid">C4</span><span class="gname">PR:en öppnad</span><span class="gmeta"><span>per PR</span><span class="rr">R3</span></span></div>
+        <div><p class="lbl">Ska finnas</p><p>Rapporten från <code>review --fix</code> i plankatalogen och en PR på GitHub som <code>ship</code> har öppnat.</p></div>
+        <div><p class="lbl">Godkänd när</p><p>Inga CRITICAL eller HIGH är öppna (DEFERRED räknas som öppet) och varje scenario går att spåra till ett kört bevis. PR-texten anger bevis per story och dörrtyp.</p></div>
+      </li>
+      <li>
+        <div><span class="gid">C5</span><span class="gname">Caset avslutat</span><span class="gmeta"><span>gäller caset</span><span class="rr">R5</span></span></div>
+        <div><p class="lbl">Ska finnas</p><p>Case-repot på GitHub med alla PR:er, demon, friktionsloggen och dimensioneringsloggen.</p></div>
+        <div><p class="lbl">Godkänd när</p><p>Bedömningsformen är genomgången, en friktionsrad anger en konkret nästa ändring i harnessen och dimensioneringsloggen är komplett.</p></div>
+      </li>
+    </ol>
+    <div class="rules">
+      <div><b>Ingen exec-plan före C2</b>Ett team som kodar före godkänd plan stoppas och gör C2 först.</div>
+      <div><b>Ingen ship utan C4</b>Granskningen först, sedan PR:en. Facilitatorn läser PR-texten på GitHub.</div>
+      <div><b>Visa artefakten, inte appen</b>Samtalet vid bordet börjar i filerna. Appen öppnas sist.</div>
+    </div>
+    <p class="note" style="margin-top:24px;max-width:820px">Spåret ska finnas kvar på GitHub. När <code>ship</code> frågar om plan-paketet ska raderas svarar ni ”behåll”, och detsamma gäller featurens mappar under <code>docs/wireframes/</code> och <code>docs/mockups/</code>. Granskningsrapporten committar ni själva före <code>ship</code>, eftersom <code>init</code> gitignorerar den.</p>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section class="block" id="teamen">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Teamen</div>
+      <h2>Två till fyra per team, rollerna roterar per story</h2>
+      <p class="lead">Ingen jobbar ensam på ett case. Rollerna Definer och Builder byter ägare vid varje story, så att alla har kört och godkänt något när det är dags att förklara.</p>
+    </div>
+    <div class="versus three">
+      <div class="vs def">
+        <p class="k">Definer</p>
+        <h3>Vad ska storyn göra?</h3>
+        <p>Formulerar vad storyn ska åstadkomma och avgör när den är bra nog.</p>
+      </div>
+      <div class="vs bld">
+        <p class="k">Builder</p>
+        <h3>Hur kommer den dit?</h3>
+        <p>Kör storyn med agenten och ser till att den följer planen och besluten.</p>
+      </div>
+      <div class="vs all">
+        <p class="k">Hela teamet</p>
+        <h3>Alla kan förklara</h3>
+        <p>Facilitatorn slumpar vem som svarar, vid bordet och inför rummet. Den som inte byggde storyn ska också kunna förklara den.</p>
+      </div>
+    </div>
+    <ol class="rows" style="max-width:820px;margin-top:48px">
+      <li><span class="idx">01</span><div><b>Gate-tavlan</b><p>En rad per gate: artefaktens sökväg, vem som redovisade, vem som godkände och vad som saknades. Den visas så att rummet ser vem som står var.</p></div></li>
+      <li><span class="idx">02</span><div><b>Friktionsloggen och dimensioneringsloggen</b><p>En rad varje gång något skaver, och en rad per arbete om dimensioneringen. Loggarna ligger utanför case-repot, eftersom allt i arbetsträdet hamnar i agentens kontext.</p></div></li>
+      <li><span class="idx">03</span><div><b>Er harness</b><p>Claude Code, Codex CLI eller GitHub Copilot CLI. Skills anropas med <code>/andthen:&lt;namn&gt;</code> i Claude Code och Copilot, och med namn i Codex.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="block surface-peach" id="caset">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">Caset</div>
+      <h2>Ett case per team, ett nytt repo, en brief på en sida</h2>
+      <p class="lead">Casen är förberedda i förväg och ingår inte i kursmaterialet. Ni får briefen när grundpasset är slut, skapar ett nytt GitHub-repo för caset och bygger det från noll. Ingen tar med en befintlig kodbas.</p>
+    </div>
+    <div class="two">
+      <div>
+        <h3 style="margin-bottom:8px">Case-briefen</h3>
+        <p class="note" style="margin:0 0 16px">En sida i samma form som Caseathons case-beskrivning, plus ett metadatablock: startläge, kör- och testkommandon, förväntad storlek och designkrokar.</p>
+        <ol class="rows">
+          <li><span class="idx">01</span><div><b>Kontext</b><p>Vem beställaren är och vad som skaver i dag.</p></div></li>
+          <li><span class="idx">02</span><div><b>Användare</b><p>De som berörs, och vad de behöver.</p></div></li>
+          <li><span class="idx">03</span><div><b>Beställningen</b><p>Tre till fem måsten. Några är medvetet underspecificerade, så det finns något att förtydliga.</p></div></li>
+          <li><span class="idx">04</span><div><b>Begränsningar</b><p>Vad lösningen inte får göra, och vad den inte behöver göra.</p></div></li>
+          <li><span class="idx">05</span><div><b>Demomål</b><p>Vad ni ska kunna visa på två minuter.</p></div></li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="margin-bottom:16px">Setup för teamets repo</h3>
+        <ul class="checklist">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Ett nytt GitHub-repo</b> för teamet. Det är ert, och ni behåller det efter kursen.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>AndThen installerat,</b> senaste release.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b><code>init</code> körd</b> och testkommandot grönt på en ren checkout.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>En <code>describe</code>-baslinje,</b> behörighetsbaslinjen och PR-målet på plats.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Raden <code>*-andthen-*-review-*.md</code> borttagen</b> ur <code>.gitignore</code>, så att granskningsrapporten kan committas.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Grönt <code>check</code>,</b> inklusive <code>gh auth status</code>, så att push och PR fungerar.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="sub">Fördjupningar X1–X8, som teamet väljer</h3>
+    <p class="note" style="max-width:820px">Övningarna är fördjupningar på ert case. Gör dem i slutet av dag 3 före R5 om tid finns, eller tidigare när caset behöver det eller ni är intresserade. Ingen övning tilldelas och ingen gate kräver någon. Triggern visar när en övning passar, och facilitatorn kan tipsa om den vid bordet.</p>
+    <ol class="rows" id="catalog" style="max-width:980px"></ol>
+  </div>
+</section>
+
+<section class="block" id="bedomning">
+  <div class="wrap two">
+    <div>
+      <div class="eyebrow">Bedömningen</div>
+      <h2 style="margin-bottom:16px">Sex kriterier, noll till tre poäng var</h2>
+      <p class="lead">Formen gäller slutredovisningen R5 och syns på skärmen från kursstart, så att ingen optimerar mot fel mål. Hur polerad appen är och hur många features den har står medvetet inte på listan.</p>
+    </div>
+    <div>
+      <ul class="checklist" style="font-size:16px;gap:14px">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Demon stämmer med PRD:n:</b> måstena, inte fler features.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Varje story är klarmarkerad utifrån ett citerat, kört bevis</b> (<code>verified.summary</code>) och byggd i en färsk session.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Granskningen hittade något</b> före demon, åtgärdat eller medvetet routat till Note.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>En friktionsrad</b> med en konkret nästa ändring i harnessen.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Ett motiverat dimensioneringsval,</b> med minst en rad ”för mycket” eller ”för lite”.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="#C46326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Den slumpade talaren förklarar ett beslut,</b> dess konsekvenser och trade-offs.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="closing" id="efter-kursen">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">Efter kursen</div>
+      <h2>En ändring i er egen harness</h2>
+      <p>Var och en väljer en ändring att göra i sin egen harness efter kursen: en regelrad, ett test, en skill eller en hook som tar bort friktionen ni själva loggade. Ni tar med er case-repot på GitHub med PR:erna och plan-paketen. Vill ni föra arbetssättet vidare till ert team finns stödet på playbookens sida om teamets arbetssätt.</p>
+      <p>Kursen återger inte playbooken. Varje steg i loopen länkar till sidan som förklarar varför.</p>
+    </div>
+    <div>
+      <ul class="contacts">
+        <li><span class="k">Orientering</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/start-here.html">Start här</a> · hela idén i kortformat</span></li>
+        <li><span class="k">Arbetsflödet</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/plan.html#6-the-workflow-clarify--plan--execute--review">Skriv och dela upp uppgiften</a> · Clarify → Plan → Execute → Review</span></li>
+        <li><span class="k">Människan</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/delegate.html#2-where-the-human-stays-hands-on">Bestäm vad du kan delegera</a> · där människan behåller greppet</span></li>
+        <li><span class="k">Harnessen</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/context.html#10-set-the-agent-up-to-win">Kontext</a>, <a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/review.html#11-let-the-agent-catch-its-own-mistakes">kontroller</a> och <a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/environment.html#12-where-the-agent-runs">körmiljö</a></span></li>
+        <li><span class="k">Att lära</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/learn.html#14-reflect-and-learn-then-teach-the-agent">Lär av återkommande fel</a></span></li>
+        <li><span class="k">Till teamet</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/team.html#15-running-it-in-an-organisation">Inför arbetssättet i teamet</a></span></li>
+        <li><span class="k">Takten</span><span><a href="https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/the-rhythm.html">Rytmen</a> · en dag, en vecka och ett kvartal i ett team</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABmcAAAE+CAYAAAB4AsQxAAAACXBIWXMAAC4jAAAuIwF4pT92AAAyAWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS42LWMxNDUgNzkuMTYzNDk5LCAyMDE4LzA4LzEzLTE2OjQwOjIyICAgICAgICAiPiA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPiA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnhtcD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczpzdEV2dD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL3NUeXBlL1Jlc291cmNlRXZlbnQjIiB4bWxuczppbGx1c3RyYXRvcj0iaHR0cDovL25zLmFkb2JlLmNvbS9pbGx1c3RyYXRvci8xLjAvIiB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgeG1sbnM6c3REaW09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9EaW1lbnNpb25zIyIgeG1sbnM6eG1wRz0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL2cvIiB4bWxuczpwaG90b3Nob3A9Imh0dHA6Ly9ucy5hZG9iZS5jb20vcGhvdG9zaG9wLzEuMC8iIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiB4bXA6Q3JlYXRvclRvb2w9IkFkb2JlIElsbHVzdHJhdG9yIENTMyIgeG1wOkNyZWF0ZURhdGU9IjIwMTAtMDktMDFUMTQ6MDg6MjQrMDI6MDAiIHhtcDpNb2RpZnlEYXRlPSIyMDE5LTEwLTA0VDE0OjEzOjUxKzAyOjAwIiB4bXA6TWV0YWRhdGFEYXRlPSIyMDE5LTEwLTA0VDE0OjEzOjUxKzAyOjAwIiB4bXBNTTpEb2N1bWVudElEPSJhZG9iZTpkb2NpZDpwaG90b3Nob3A6ZGFmMjk2ODAtNzJmZC1lMjQ5LThlNTItNjY1ODA1NWQ2OTEyIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOmM3NWZhMDQ0LWRkODktNDQzOS1iZDc4LTgyYzRmODFjMTJkYiIgeG1wTU06T3JpZ2luYWxEb2N1bWVudElEPSJ1dWlkOjIzQjAwRUFFNENCN0RGMTE4NDE2QTJBQTA4RUY3MEVGIiBpbGx1c3RyYXRvcjpTdGFydHVwUHJvZmlsZT0iUHJpbnQiIHhtcFRQZzpOUGFnZXM9IjEiIHhtcFRQZzpIYXNWaXNpYmxlVHJhbnNwYXJlbmN5PSJGYWxzZSIgeG1wVFBnOkhhc1Zpc2libGVPdmVycHJpbnQ9IlRydWUiIHBob3Rvc2hvcDpDb2xvck1vZGU9IjMiIHBob3Rvc2hvcDpJQ0NQcm9maWxlPSJzUkdCIElFQzYxOTY2LTIuMSI+IDxkYzp0aXRsZT4gPHJkZjpBbHQ+IDxyZGY6bGkgeG1sOmxhbmc9IngtZGVmYXVsdCI+VXRza3JpZnQ8L3JkZjpsaT4gPC9yZGY6QWx0PiA8L2RjOnRpdGxlPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDoyMTMzYmU2Zi1jM2I4LTRkNmEtODUwZi0zNmEwNzFjMjc2OGIiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MjEzM2JlNmYtYzNiOC00ZDZhLTg1MGYtMzZhMDcxYzI3NjhiIiBzdFJlZjpvcmlnaW5hbERvY3VtZW50SUQ9InV1aWQ6MjNCMDBFQUU0Q0I3REYxMTg0MTZBMkFBMDhFRjcwRUYiLz4gPHhtcE1NOkhpc3Rvcnk+IDxyZGY6U2VxPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGFwcGxpY2F0aW9uL3Bvc3RzY3JpcHQgdG8gaW1hZ2UvZXBzZiIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0ic2F2ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6MjEzM2JlNmYtYzNiOC00ZDZhLTg1MGYtMzZhMDcxYzI3NjhiIiBzdEV2dDp3aGVuPSIyMDE5LTEwLTA0VDE0OjEzOjUxKzAyOjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxOSAoTWFjaW50b3NoKSIgc3RFdnQ6Y2hhbmdlZD0iLyIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGFwcGxpY2F0aW9uL3Bvc3RzY3JpcHQgdG8gaW1hZ2UvcG5nIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJkZXJpdmVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJjb252ZXJ0ZWQgZnJvbSBpbWFnZS9lcHNmIHRvIGltYWdlL3BuZyIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0ic2F2ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6Yzc1ZmEwNDQtZGQ4OS00NDM5LWJkNzgtODJjNGY4MWMxMmRiIiBzdEV2dDp3aGVuPSIyMDE5LTEwLTA0VDE0OjEzOjUxKzAyOjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxOSAoTWFjaW50b3NoKSIgc3RFdnQ6Y2hhbmdlZD0iLyIvPiA8L3JkZjpTZXE+IDwveG1wTU06SGlzdG9yeT4gPHhtcFRQZzpNYXhQYWdlU2l6ZSBzdERpbTp3PSIyOTcuMDAwMDI0IiBzdERpbTpoPSIyMDkuOTk5OTk0IiBzdERpbTp1bml0PSJNaWxsaW1ldGVycyIvPiA8eG1wVFBnOlBsYXRlTmFtZXM+IDxyZGY6U2VxPiA8cmRmOmxpPk1hZ2VudGE8L3JkZjpsaT4gPHJkZjpsaT5ZZWxsb3c8L3JkZjpsaT4gPHJkZjpsaT5CbGFjazwvcmRmOmxpPiA8L3JkZjpTZXE+IDwveG1wVFBnOlBsYXRlTmFtZXM+IDx4bXBUUGc6U3dhdGNoR3JvdXBzPiA8cmRmOlNlcT4gPHJkZjpsaT4gPHJkZjpEZXNjcmlwdGlvbiB4bXBHOmdyb3VwTmFtZT0iU3RhbmRhcmRmw6RyZ3J1dGVncnVwcCIgeG1wRzpncm91cFR5cGU9IjAiPiA8eG1wRzpDb2xvcmFudHM+IDxyZGY6U2VxPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iVml0IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iU3ZhcnQiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjEwMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkNNWUsgUsO2ZCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjEwMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIEd1bCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMDAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQ01ZSyBHcsO2biIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjEwMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIEN5YW4iIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjEwMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkNNWUsgQmzDpSIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMDAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMC4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDTVlLIE1hZ2VudGEiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTUgTT0xMDAgWT05MCBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIxNC45OTk5OTgiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTAgTT05MCBZPTg1IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iOTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iODUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0wIE09ODAgWT05NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjgwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9Ijk1LjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTUwIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iNTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTM1IFk9ODUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIzNS4wMDAwMDQiIHhtcEc6eWVsbG93PSI4NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTUgTT0wIFk9OTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1LjAwMDAwMSIgeG1wRzptYWdlbnRhPSIwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MjAgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTkuOTk5OTk4IiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNTAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0wIFk9MTAwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzUuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9ODUgTT0xMCBZPTEwMCBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI4NS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMTAuMDAwMDAyIiB4bXBHOnllbGxvdz0iMTAwLjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTkwIE09MzAgWT05NSBLPTMwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI5MC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzAuMDAwMDAyIiB4bXBHOnllbGxvdz0iOTUuMDAwMDAwIiB4bXBHOmJsYWNrPSIzMC4wMDAwMDIiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0wIFk9NzUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI3NS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSI3NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTgwIE09MTAgWT00NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjgwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMC4wMDAwMDIiIHhtcEc6eWVsbG93PSI0NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTcwIE09MTUgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjE0Ljk5OTk5OCIgeG1wRzp5ZWxsb3c9IjAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz04NSBNPTUwIFk9MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49Ijg1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSI1MC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTAwIE09OTUgWT01IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI5NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI1LjAwMDAwMSIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MTAwIE09MTAwIFk9MjUgSz0yNSIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMTAwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSIxMDAuMDAwMDAwIiB4bXBHOnllbGxvdz0iMjUuMDAwMDAwIiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NzUgTT0xMDAgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNzUuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT0xMDAgWT0wIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNTAuMDAwMDAwIiB4bXBHOm1hZ2VudGE9IjEwMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MzUgTT0xMDAgWT0zNSBLPTEwIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzNS4wMDAwMDQiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjM1LjAwMDAwNCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTEwIE09MTAwIFk9NTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIxMC4wMDAwMDIiIHhtcEc6bWFnZW50YT0iMTAwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjUwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MCBNPTk1IFk9MjAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI5NS4wMDAwMDAiIHhtcEc6eWVsbG93PSIxOS45OTk5OTgiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTI1IE09MjUgWT00MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjI1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSIyNS4wMDAwMDAiIHhtcEc6eWVsbG93PSIzOS45OTk5OTYiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTQwIE09NDUgWT01MCBLPTUiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI0NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI1MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjUuMDAwMDAxIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTUwIE09NTAgWT02MCBLPTI1IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1MC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iNTAuMDAwMDAwIiB4bXBHOnllbGxvdz0iNjAuMDAwMDA0IiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTUgTT02MCBZPTY1IEs9NDAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjU1LjAwMDAwMCIgeG1wRzptYWdlbnRhPSI2MC4wMDAwMDQiIHhtcEc6eWVsbG93PSI2NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjM5Ljk5OTk5NiIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0yNSBNPTQwIFk9NjUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIyNS4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzkuOTk5OTk2IiB4bXBHOnllbGxvdz0iNjUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz0zMCBNPTUwIFk9NzUgSz0xMCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMzAuMDAwMDAyIiB4bXBHOm1hZ2VudGE9IjUwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9Ijc1LjAwMDAwMCIgeG1wRzpibGFjaz0iMTAuMDAwMDAyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTM1IE09NjAgWT04MCBLPTI1IiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzNS4wMDAwMDQiIHhtcEc6bWFnZW50YT0iNjAuMDAwMDA0IiB4bXBHOnllbGxvdz0iODAuMDAwMDAwIiB4bXBHOmJsYWNrPSIyNS4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NDAgTT02NSBZPTkwIEs9MzUiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI2NS4wMDAwMDAiIHhtcEc6eWVsbG93PSI5MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjM1LjAwMDAwNCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz00MCBNPTcwIFk9MTAwIEs9NTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjM5Ljk5OTk5NiIgeG1wRzptYWdlbnRhPSI3MC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMDAuMDAwMDAwIiB4bXBHOmJsYWNrPSI1MC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NTAgTT03MCBZPTgwIEs9NzAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjUwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI3MC4wMDAwMDAiIHhtcEc6eWVsbG93PSI4MC4wMDAwMDAiIHhtcEc6YmxhY2s9IjcwLjAwMDAwMCIvPiA8L3JkZjpTZXE+IDwveG1wRzpDb2xvcmFudHM+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpsaT4gPHJkZjpsaT4gPHJkZjpEZXNjcmlwdGlvbiB4bXBHOmdyb3VwTmFtZT0iRsOkcmdncnVwcCBmw7ZyIHV0c2tyaWZ0IiB4bXBHOmdyb3VwVHlwZT0iMSI+IDx4bXBHOkNvbG9yYW50cz4gPHJkZjpTZXE+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTAgTT0zMCBZPTcwIEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMC4wMDAwMDAiIHhtcEc6bWFnZW50YT0iMzAuMDAwMDAyIiB4bXBHOnllbGxvdz0iNzAuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz01IE09NzAgWT05MCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjUuMDAwMDAxIiB4bXBHOm1hZ2VudGE9IjcwLjAwMDAwMCIgeG1wRzp5ZWxsb3c9IjkwLjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9NSBNPTkwIFk9NzUgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSI1LjAwMDAwMSIgeG1wRzptYWdlbnRhPSI5MC4wMDAwMDAiIHhtcEc6eWVsbG93PSI3NS4wMDAwMDAiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTMwIE09MCBZPTk1IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iMzAuMDAwMDAyIiB4bXBHOm1hZ2VudGE9IjAuMDAwMDAwIiB4bXBHOnllbGxvdz0iOTUuMDAwMDAwIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz02MCBNPTUgWT05NSBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjYwLjAwMDAwNCIgeG1wRzptYWdlbnRhPSI1LjAwMDAwMSIgeG1wRzp5ZWxsb3c9Ijk1LjAwMDAwMCIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9IkM9MzAgTT0wIFk9MTAgSz0wIiB4bXBHOm1vZGU9IkNNWUsiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpjeWFuPSIzMC4wMDAwMDIiIHhtcEc6bWFnZW50YT0iMC4wMDAwMDAiIHhtcEc6eWVsbG93PSIxMC4wMDAwMDIiIHhtcEc6YmxhY2s9IjAuMDAwMDAwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJDPTYwIE09MTAgWT01IEs9MCIgeG1wRzptb2RlPSJDTVlLIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Y3lhbj0iNjAuMDAwMDA0IiB4bXBHOm1hZ2VudGE9IjEwLjAwMDAwMiIgeG1wRzp5ZWxsb3c9IjUuMDAwMDAxIiB4bXBHOmJsYWNrPSIwLjAwMDAwMCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iQz04MCBNPTUgWT0xMCBLPTAiIHhtcEc6bW9kZT0iQ01ZSyIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmN5YW49IjgwLjAwMDAwMCIgeG1wRzptYWdlbnRhPSI1LjAwMDAwMSIgeG1wRzp5ZWxsb3c9IjEwLjAwMDAwMiIgeG1wRzpibGFjaz0iMC4wMDAwMDAiLz4gPC9yZGY6U2VxPiA8L3htcEc6Q29sb3JhbnRzPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6bGk+IDxyZGY6bGk+IDxyZGY6RGVzY3JpcHRpb24geG1wRzpncm91cE5hbWU9Ikdyw6Vza2FsYSIgeG1wRzpncm91cFR5cGU9IjEiPiA8eG1wRzpDb2xvcmFudHM+IDxyZGY6U2VxPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz0xMDAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjI1NSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz05MCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iMjI5Ii8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTgwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIyMDMiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9NzAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjE3OCIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz02MCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iMTUyIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTUwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIxMjciLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9NDAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjEwMSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz0zMCIgeG1wRzptb2RlPSJHUkFZIiB4bXBHOnR5cGU9IlBST0NFU1MiIHhtcEc6Z3JheT0iNzYiLz4gPHJkZjpsaSB4bXBHOnN3YXRjaE5hbWU9Iks9MjAiIHhtcEc6bW9kZT0iR1JBWSIgeG1wRzp0eXBlPSJQUk9DRVNTIiB4bXBHOmdyYXk9IjUwIi8+IDxyZGY6bGkgeG1wRzpzd2F0Y2hOYW1lPSJLPTEwIiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIyNSIvPiA8cmRmOmxpIHhtcEc6c3dhdGNoTmFtZT0iSz01IiB4bXBHOm1vZGU9IkdSQVkiIHhtcEc6dHlwZT0iUFJPQ0VTUyIgeG1wRzpncmF5PSIxMiIvPiA8L3JkZjpTZXE+IDwveG1wRzpDb2xvcmFudHM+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" alt="IT-HUSET">
+    <span>Agentic Software Engineering 2026 · deltagarsida · IT-HUSET</span>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function(){
+  // ---- playbook references (Swedish edition, English anchors) ----
+  var PB={
+    2:["Bestäm vad du kan delegera","delegate","2-where-the-human-stays-hands-on"],
+    5:["Skriv ner besluten agenten ska följa","context","5-architecture-adrs-and-trade-offs"],
+    6:["Skriv och dela upp uppgiften","plan","6-the-workflow-clarify--plan--execute--review"],
+    7:["Gör första storyn till en vertical slice","plan","7-feed-the-agent-vertical-slices"],
+    8:["Rendera ändringar som användaren ser","review","8-front-end-design-systems-wireframes-and-visual-validation"],
+    9:["Avgör hur mycket som behöver skrivas","plan","9-vibe-or-spec"],
+    10:["Ge agenten rätt kontext för uppgiften","context","10-set-the-agent-up-to-win"],
+    11:["Granska ändringen före leverans","review","11-let-the-agent-catch-its-own-mistakes"],
+    12:["Välj miljö och behörigheter","environment","12-where-the-agent-runs"],
+    14:["Lär av återkommande fel","learn","14-reflect-and-learn-then-teach-the-agent"],
+    15:["Inför arbetssättet i teamet","team","15-running-it-in-an-organisation"]
+  };
+  function pbLink(n){var a=document.createElement('a');a.href='https://orange-beach-0e1493b03.7.azurestaticapps.net/sv/handbook/'+PB[n][1]+'.html#'+PB[n][2];a.textContent=PB[n][0];return a;}
+  // text with `code` spans, rendered without innerHTML
+  function rich(node,txt){node.textContent='';txt.split('`').forEach(function(part,i){if(i%2){var c=document.createElement('code');c.textContent=part;node.appendChild(c);}else if(part)node.appendChild(document.createTextNode(part));});}
+
+  // ---- the loop: ten steps (BLUEPRINT §1, §3.3; references per step from §3.7) ----
+  var LOOP=[
+    {name:'Rama in',f:'F1',gate:'C1',
+      desc:'Bestäm vad arbetet är och hur mycket struktur det förtjänar. Sätt upp repot så att agenten hittar dokumenten och kommandona.',
+      skills:['now-what','init','describe'],
+      course:'F1 på `todo-app`, sedan samma setup på case-repot i C1: `init`, `describe`, testkommandot och dimensioneringsvalet.',
+      pb:[10,6]},
+    {name:'Förtydliga',f:'F2',gate:'C1',
+      desc:'Agenten intervjuar er tills ni har en gemensam bild, och skriver sedan PRD:n. Proportionality-faktan, alltså stadium, skala och tekniska icke-mål, begränsar vad som föreslås.',
+      skills:['clarify'],
+      course:'F2 börjar med tre acceptanskriterier för hand. På caset kräver C1 minst tre.',
+      pb:[6,9]},
+    {name:'Designa',f:'F3',gate:'C2',
+      desc:'Avgör de vägval som binder mer än en story och skriv dem som ADR:er, märkta envägs- eller tvåvägsdörr: dyra eller billiga att ändra. Namnge termerna så att planen använder samma ord.',
+      skills:['decide','domain --mode glossary'],
+      course:'F3, sedan ADR:erna med dörrtyp i C2. X1–X3 när caset kräver mer design.',
+      pb:[5,8]},
+    {name:'Planera',f:'F4',gate:'C2',
+      desc:'Dela arbetet i vertical slices med en spec, en FIS, per story. Varje scenario får ett körbart bevis.',
+      skills:['plan'],
+      course:'F4 kör `plan` två gånger. På caset kräver C2 `plan.json`, en FIS per story och inget olöst `OVERSIZE:`.',
+      pb:[6,7]},
+    {name:'Implementera',f:'F5',gate:'C3',
+      desc:'En story i taget, i en färsk session. Mellan stories reflekterar ni och ändrar eller bekräftar nästa FIS innan den körs.',
+      skills:['exec-plan'],
+      course:'F5, sedan C3 på caset. Ingen `exec-plan` före godkänd C2.',
+      pb:[6,2]},
+    {name:'Verifiera',f:'F6',gate:'C3',
+      desc:'En story är klar när en körd kontroll visar det: kommando, exitstatus och resultatrad. ”Ser rätt ut” räknas inte, och inte heller en exitstatus ensam.',
+      skills:['exec-plan','testing'],
+      course:'C3: storyns `verified.summary` citerar en körd kontroll, och facilitatorn kör kommandot själv.',
+      pb:[11]},
+    {name:'Granska',f:'F6',gate:'C4',
+      desc:'En granskare med färsk kontext läser ändringen mot FIS:en och planen och hittar det ni missade. I F6 jagar ni först buggen för hand.',
+      skills:['review'],
+      course:'F6, sedan granskningsrapporten i plankatalogen i C4.',
+      pb:[11,2]},
+    {name:'Åtgärda',f:'F6',gate:'C4',
+      desc:'Fynden routas: Fix åtgärdas direkt, Note lyfts till er för beslut.',
+      skills:['review --fix','implement-fix'],
+      course:'C4: inga öppna CRITICAL eller HIGH, och DEFERRED räknas som öppet.',
+      pb:[11]},
+    {name:'Shippa',f:'F7',gate:'C4',
+      desc:'`ship` för in lärdomarna i Learnings, frågar före pushen och öppnar PR:en med syfte, bevis per story och dörrtyp.',
+      skills:['ship'],
+      course:'F7, sedan C4 på caset. Svara ”behåll” när `ship` frågar om plan-paketet.',
+      pb:[6]},
+    {name:'Förvalta',f:'F7',gate:'C5',
+      desc:'Lämna över så att nästa session kan ta vid, och för in det som skavde i harnessen: ett test, en spec, en regelfil eller en skill.',
+      skills:['handoff'],
+      course:'F7 och C5: handoff, friktionslogg och dimensioneringslogg.',
+      pb:[14]}
+  ];
+  var loopEl=document.getElementById('loop'),stepBtns=[];
+  LOOP.forEach(function(s,i){
+    var li=document.createElement('li'),b=document.createElement('button');
+    b.type='button';b.className='step';b.setAttribute('aria-pressed','false');
+    var n=document.createElement('i');n.textContent=(i<9?'0':'')+(i+1);b.appendChild(n);b.appendChild(document.createTextNode(s.name));
+    b.addEventListener('click',function(){selStep(i);});
+    li.appendChild(b);loopEl.appendChild(li);stepBtns.push(b);
+  });
+  function selStep(i){
+    stepBtns.forEach(function(b,k){b.classList.toggle('is-active',k===i);b.setAttribute('aria-pressed',k===i?'true':'false');});
+    var s=LOOP[i];
+    document.getElementById('lp-kicker').textContent='Steg '+(i<9?'0':'')+(i+1)+' av 10 · '+s.f+' · '+s.gate;
+    document.getElementById('lp-title').textContent=s.name;
+    rich(document.getElementById('lp-desc'),s.desc);
+    rich(document.getElementById('lp-skills'),s.skills.map(function(k){return '`'+k+'`';}).join(', '));
+    rich(document.getElementById('lp-course'),s.course);
+    var rd=document.getElementById('lp-read');rd.textContent='';s.pb.forEach(function(n){rd.appendChild(pbLink(n));});
+  }
+  selStep(0);
+
+  // ---- the days (D26). Order and placement are fixed; clock times are not set yet.
+  // To add them later: set start/end ('HH:MM') on an item and the label switches from `when` to the clock.
+  var DAYS=[
+    {n:1,title:'Grundpass och casestart',items:[
+      {id:'d1-grund',kind:'pass',when:'Dagen öppnar',start:null,end:null,name:'Grundpasset',res:'PR och handoff på todo-app',
+        who:'Kursledaren leder, alla kör själva.',out:'En feature genom hela loopen, från PRD till öppnad PR, och en handoff.',gates:[],
+        steps:['Kursstart: processen är produkten, och bedömningsformen visas redan nu.','F1–F2: `now-what`, `init` och `describe` på `todo-app`, sedan tre acceptanskriterier för hand och `clarify`.','Ett kort inslag om att jobba som arkitekt, före F3.','F3–F4: en ADR om delningsmodellen och en glossary, sedan `plan` på hela PRD:n och på läsbara slicen som en story.','F5–F7: `exec-plan`, buggjakt för hand och `review`, sedan `ship` och `handoff`.','Passet slutar med att case-briefen delas ut.']},
+      {id:'d1-case',kind:'case',when:'Resten av dagen',start:null,end:null,name:'Casestart',res:'Case-repot grönt',
+        who:'Hela teamet.',out:'Case-repot på GitHub med grönt `check`, setup-checklistan avbockad och F1 körd på repot.',gates:[],
+        steps:['Skapa ett nytt GitHub-repo för caset och gå igenom setup-checklistan.','Upprepa F1 på case-repot: `init`, `describe`, testkommandot och behörighetsbaslinjen.','Läs briefen tillsammans. `clarify` på den gör ni i morgon.']}
+    ]},
+    {n:2,title:'Case-dagen',items:[
+      {id:'d2-clarify',kind:'case',when:'Morgon',start:null,end:null,name:'Förtydliga caset',res:'C1: caset inramat',
+        who:'Hela teamet.',out:'PRD:n med minst tre acceptanskriterier och dimensioneringsvalet nedskrivet, godkända vid bordet.',gates:['C1'],
+        steps:['Ett team vars case-repo inte blev grönt i går börjar där.','Kör `clarify` på briefen.','Skriv dimensioneringsvalet i dimensioneringsloggen och visa C1 vid bordet.','För in C1 på gate-tavlan.']},
+      {id:'r1',kind:'r',when:'Morgonen dag 2',start:null,end:null,name:'R1',res:'PRD:n, acceptanskriterierna, dimensioneringen',
+        who:'Alla team inför rummet. Facilitatorn slumpar talaren.',out:'Rummet har hört varje teams PRD, tre acceptanskriterier och dimensioneringsval.',gates:['C1'],
+        steps:['Vad ni bygger och åt vem, enligt PRD:n.','Tre acceptanskriterier.','Hur ni dimensionerade arbetet, och varför.','Har ni inte nått C1: var ni står och vad som hindrar er.']},
+      {id:'d2-plan',kind:'case',when:'Före R2',start:null,end:null,name:'Plan och beslut',res:'C2: planen godkänd',
+        who:'Hela teamet.',out:'`plan.json`, en FIS per story och ADR:erna med dörrtyp, godkända vid bordet.',gates:['C2'],
+        steps:['`decide` på de vägval som binder mer än en story.','`plan` på PRD:n: varje scenario får ett körbart bevis, och inget `OVERSIZE:` lämnas olöst.','Dimensionera första planen så att den ryms i en PR i dag. Resten blir nästa plan.','Vid bordet öppnar facilitatorn `plan.json`, läser en FIS och frågar den slumpade talaren vilket kommando som bevisar ett utvalt scenario.']},
+      {id:'r2',kind:'r',when:'Mitt på dag 2',start:null,end:null,name:'R2',res:'Planen, ADR:erna, trade-offs',
+        who:'Alla team inför rummet. Facilitatorn slumpar talaren.',out:'Rummet har hört varje teams plan och beslut.',gates:['C2'],
+        steps:['Planen: vilka stories, och i vilken ordning.','ADR:erna och deras dörrtyp.','Vilka trade-offs ni gjorde och vad de kostar.','Har ni inte nått C2: var ni står och vad som hindrar er.']},
+      {id:'d2-pr',kind:'case',when:'Efter R2',start:null,end:null,name:'Första storyn och PR:en',res:'C3 och C4',
+        who:'Hela teamet. Definer och Builder byter roll vid varje story.',out:'Första storyn klar, med ett kört bevis, granskningen gjord och PR:en öppnad av `ship`.',gates:['C3','C4'],
+        steps:['`exec-plan` på första FIS:en i en färsk session.','C3: raden i `plan.json` är `done` med `verified.summary` från en körd kontroll.','Reflektera, och ändra eller bekräfta nästa FIS innan nästa story körs.','Efter sista storyn: `review --fix` på `plan.json`, sedan `ship` när inga CRITICAL eller HIGH är öppna (C4).']},
+      {id:'r3',kind:'r',when:'Slutet av dag 2',start:null,end:null,name:'R3',res:'Första storyn med bevis, första PR:en',
+        who:'Alla team inför rummet. Facilitatorn slumpar talaren.',out:'Rummet har sett varje teams första story med bevis och första PR.',gates:['C3','C4'],
+        steps:['Första storyn och kontrollen som bevisar att den är klar.','Första PR:en: syfte, bevis per story och dörrtyp.','Ett team utan PR säger vilken gate som stoppade. Den blir morgondagens första uppgift.']}
+    ]},
+    {n:3,title:'Nästa PR och slutredovisning',items:[
+      {id:'d3-tavla',kind:'pass',when:'Morgon',start:null,end:null,name:'Gate-tavlan',res:'Nästa gate för varje team',
+        who:'Facilitatorn och alla team.',out:'Varje team vet vilken gate som är nästa och vad nästa PR ska innehålla.',gates:[],
+        steps:['Morgonen öppnar vid gate-tavlan.','Ett team utan PR börjar med gaten som stoppade i går.']},
+      {id:'d3-plan',kind:'case',when:'Före R4',start:null,end:null,name:'Nästa plan',res:'C2 för nästa PR',
+        who:'Hela teamet.',out:'Planen för nästa PR, godkänd vid bordet.',gates:['C2'],
+        steps:['`plan` för nästa PR, med det ni lärde er av den första.','Det som inte fick plats i första PR:en blir nästa plan. Ett team som var klart tar nästa feature ur backloggen.','C2 vid bordet innan någon `exec-plan` körs.']},
+      {id:'r4',kind:'r',when:'Mitt på dag 3',start:null,end:null,name:'R4',res:'Nästa plan och lärdomarna',
+        who:'Alla team inför rummet. Facilitatorn slumpar talaren.',out:'Rummet har hört varje teams plan för nästa PR och vad teamet lärde sig.',gates:['C2'],
+        steps:['Planen för nästa PR.','Vad ni ändrade jämfört med första planen, och varför.','Vad teamet lärde sig av första PR:en.']},
+      {id:'d3-c5',kind:'case',when:'Efter R4',start:null,end:null,name:'Nästa PR och C5',res:'C3, C4 och C5',
+        who:'Hela teamet.',out:'Nästa PR har passerat C3 och C4, och caset avslutat i C5.',gates:['C3','C4','C5'],
+        steps:['Stories genom C3, sedan `review --fix` och `ship` genom C4.','Gör friktionsloggen och dimensioneringsloggen kompletta.','C5 vid bordet: case-repot med alla PR:er, demon och loggarna.']},
+      {id:'d3-fordj',kind:'pass',when:'Om tid finns',start:null,end:null,name:'Fördjupning',res:'X1–X8, valfritt',
+        who:'Teamet väljer själv.',out:'En fördjupning körd på ert case, eller mer tid till C5. Ingen gate kräver den.',gates:[],
+        steps:['Välj en övning ur X1–X8 vars trigger syns i era artefakter, eller som ni är nyfikna på.','Kör den på ert case, inte på exempelappen.','Hinner ni inte är det inget som saknas. Fördjupningarna ingår inte i bedömningen.']},
+      {id:'r5',kind:'r',when:'Slutet av dag 3',start:null,end:null,name:'R5',res:'Slutredovisning mot bedömningsformen',
+        who:'Alla team inför rummet. Facilitatorn slumpar talaren.',out:'Varje team bedömt mot bedömningsformen, 0–3 per kriterium.',gates:['C5'],
+        steps:['Demon mot PRD:n: måstena, inte fler features.','Besluten, lösningen, konsekvenserna och trade-offs, förklarade av den slumpade talaren.','Bedömningsformen, kriterium för kriterium.']},
+      {id:'d3-close',kind:'pass',when:'Sist',start:null,end:null,name:'Avslutning',res:'Efter kursen',
+        who:'Kursledaren och alla deltagare.',out:'Var och en har valt en ändring att göra efter kursen.',gates:[],
+        steps:['Genomgång av friktionsloggen: varje rad routas till ett test, en spec, en regelfil eller en skill.','Retrospektiv på dimensioneringen: var var strukturen för mycket, och var för lite?','Efter kursen: var och en väljer en ändring i sin egen harness.']}
+    ]}
+  ];
+  function label(it){return it.start?it.start+(it.end?'–'+it.end:''):it.when;}
+  var daysEl=document.getElementById('days'),itemBtns={},byId={};
+  DAYS.forEach(function(d){
+    var box=document.createElement('div');box.className='day';
+    var dh=document.createElement('div');dh.className='dh';
+    var dk=document.createElement('span');dk.className='dk';dk.textContent='Dag '+d.n;
+    var h=document.createElement('h3');h.textContent=d.title;
+    dh.appendChild(dk);dh.appendChild(h);box.appendChild(dh);
+    var tr=document.createElement('div');tr.className='track';
+    tr.style.gridTemplateColumns=d.items.map(function(it){return it.kind==='r'?'minmax(0,.72fr)':'minmax(0,1fr)';}).join(' ');
+    d.items.forEach(function(it){
+      byId[it.id]={it:it,day:d};
+      var b=document.createElement('button');b.type='button';b.className='it '+it.kind;b.setAttribute('aria-pressed','false');
+      function sp(cls,txt){var e=document.createElement('span');e.className=cls;e.textContent=txt;return e;}
+      b.appendChild(sp('t',label(it)));
+      b.appendChild(sp('n',it.name));
+      if(it.gates.length){var g=document.createElement('span');g.className='g';it.gates.forEach(function(x){g.appendChild(sp('',x));});b.appendChild(g);}
+      b.appendChild(sp('res',it.res));
+      b.addEventListener('click',function(){selItem(it.id);});
+      tr.appendChild(b);itemBtns[it.id]=b;
+    });
+    box.appendChild(tr);daysEl.appendChild(box);d.box=box;
+  });
+  // narrow screens stack the days, so the panel moves under the tapped day instead of below all three
+  var panel=document.getElementById('day-panel'),panelHome=panel.previousElementSibling,narrow=window.matchMedia('(max-width:860px)');
+  function placePanel(d,scroll){
+    if(narrow.matches){d.box.after(panel);panel.style.marginTop='16px';if(scroll)panel.scrollIntoView({block:'nearest',behavior:'smooth'});}
+    else{panelHome.after(panel);panel.style.marginTop='';}
+  }
+  var DEEP={pass:'#5E564C',case:'#4F8A8B',r:'#11251A'};
+  function selItem(id){
+    Object.keys(itemBtns).forEach(function(k){itemBtns[k].classList.toggle('is-active',k===id);itemBtns[k].setAttribute('aria-pressed',k===id?'true':'false');});
+    var o=byId[id],it=o.it;
+    document.getElementById('dp-kicker').textContent='Dag '+o.day.n+' · '+label(it)+(it.kind==='r'?' · inför rummet':'');
+    document.getElementById('dp-title').textContent=it.kind==='r'?it.name+' · '+it.res:it.name;
+    rich(document.getElementById('dp-out'),it.out);
+    document.getElementById('dp-who').textContent=it.who;
+    document.getElementById('dp-gates').textContent=it.gates.length?it.gates.join(', '):'–';
+    var ol=document.getElementById('dp-steps');ol.textContent='';
+    // one span per step: the li is a two-column grid, so loose text and code nodes would each take a cell
+    it.steps.forEach(function(st){var li=document.createElement('li'),s=document.createElement('span');rich(s,st);li.appendChild(s);ol.appendChild(li);});
+    document.getElementById('day-panel').style.borderLeftColor=DEEP[it.kind];
+    document.getElementById('dp-result').style.borderLeftColor=DEEP[it.kind];
+    placePanel(o.day,booted);current=o.day;
+  }
+  var booted=false,current;
+  selItem('r1');booted=true;
+  narrow.addEventListener('change',function(){placePanel(current,false);});
+
+  // ---- catalog X1–X8 (BLUEPRINT §3.5): exercise, skills, trigger ----
+  var CATALOG=[
+    ['X1','Besluta och modellera','`decide`, `domain --mode glossary`, `spike`','`clarify` visade ett vägval mellan lösningar, eller två namn på samma sak.'],
+    ['X2','UI/UX','`ui-ux-design`, `visual-validation`','Caset har en UI-yta.'],
+    ['X3','Strategisk design','`domain --mode event-storming`, `subdomains,contexts`, `visualize`','Flera subdomäner eller en oklar modulgräns. Första frågan: förtjänar det här en Domain Map?'],
+    ['X4','Visa och publicera planen','`visualize`, `tracker publish`','Någon utanför sessionen ska läsa planen, eller den ska till en tracker.'],
+    ['X5','Parallellisera, köra obevakat','`exec-plan --worktree`, `--auto`','Efter C3, när planen har två stories utan beroenden mellan sig.'],
+    ['X6','Kontext, brownfield, förvaltning','`describe --model`, `handoff`, `simplify-code`','Caset startar från befintlig kod (brownfield), kontextröta mellan dagarna, eller duplicering som syns vid reflektionen.'],
+    ['X7','Lita på testerna','`triage`, `testing`','En opålitlig testsvit, en bugg med okänd orsak eller en story som markerats klar på svaga bevis.'],
+    ['X8','Shippa på djupet, backlog in','`ship`, `tracker triage`','Case-repots issues ska bli indata till `clarify`, eller ni vill förstå hur `ship` för in lärdomarna.']
+  ];
+  var cat=document.getElementById('catalog');
+  CATALOG.forEach(function(c){
+    var li=document.createElement('li');
+    var idx=document.createElement('span');idx.className='idx';idx.textContent=c[0];
+    var dv=document.createElement('div'),b=document.createElement('b');b.textContent=c[1];
+    var p1=document.createElement('p');rich(p1,'När: '+c[3]);
+    var p2=document.createElement('p');rich(p2,c[2]);p2.style.marginTop='4px';
+    dv.appendChild(b);dv.appendChild(p1);dv.appendChild(p2);li.appendChild(idx);li.appendChild(dv);cat.appendChild(li);
+  });
+
+  // ---- format cards expand in place ----
+  Array.prototype.forEach.call(document.querySelectorAll('.xp'),function(c){
+    function t(){var on=!c.classList.contains('is-open');c.classList.toggle('is-open',on);c.setAttribute('aria-expanded',on?'true':'false');}
+    c.addEventListener('click',t);
+    c.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();t();}});
+  });
+
+  // ---- nav spy ----
+  var links=Array.prototype.slice.call(document.querySelectorAll('.nav .items a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+  var ticking=false;
+  function spy(){
+    ticking=false;var y=window.scrollY+120,cur=-1;
+    secs.forEach(function(s,i){if(s&&s.offsetTop<=y)cur=i;});
+    links.forEach(function(a,i){a.classList.toggle('is-active',i===cur);});
+  }
+  window.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(spy);}});
+  spy();
+})();
+</script>
+</body>
+</html>

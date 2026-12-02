@@ -1,0 +1,1845 @@
+diff --git a/todo-app/src/app/core/access.py b/todo-app/src/app/core/access.py
+new file mode 100644
+index 0000000..76b2269
+--- /dev/null
++++ b/todo-app/src/app/core/access.py
+@@ -0,0 +1,58 @@
++"""Single-list access: who may see or change one list (ADR-001, ADR-002)."""
++
++from dataclasses import dataclass
++from enum import Enum
++
++from sqlalchemy.orm import Session
++
++from app.database import ListShare, TodoList
++
++
++class AccessLevel(str, Enum):
++    OWNER = "owner"
++    VIEWER = "viewer"
++
++
++@dataclass(frozen=True)
++class ListAccess:
++    list: TodoList
++    level: AccessLevel
++
++
++class ListAccessDenied(Exception):
++    """A refused single-list request: 404 for a stranger, 403 for a viewer.
++
++    Rendered by the handler in `app.main`, which turns it into a redirect to
++    `/app` on page routes.
++    """
++
++    def __init__(self, status_code: int):
++        super().__init__(status_code)
++        self.status_code = status_code
++
++
++def get_list_access(
++    db: Session, list_id: str, user_id: str, required: AccessLevel
++) -> ListAccess:
++    """Return the list with the access the user holds, or refuse.
++
++    `required` has no default, so every caller states the level it needs.
++    """
++    todo_list = db.get(TodoList, list_id)
++    if todo_list is None:
++        raise ListAccessDenied(404)
++
++    if todo_list.user_id == user_id:
++        return ListAccess(todo_list, AccessLevel.OWNER)
++
++    is_recipient = (
++        db.query(ListShare.id)
++        .filter(ListShare.list_id == list_id, ListShare.user_id == user_id)
++        .first()
++        is not None
++    )
++    if not is_recipient:
++        raise ListAccessDenied(404)
++    if required is AccessLevel.OWNER:
++        raise ListAccessDenied(403)
++    return ListAccess(todo_list, AccessLevel.VIEWER)
+diff --git a/todo-app/src/app/database.py b/todo-app/src/app/database.py
+index 33fd428..8b52cb9 100644
+--- a/todo-app/src/app/database.py
++++ b/todo-app/src/app/database.py
+@@ -13,6 +13,7 @@ from sqlalchemy import (
+     Integer,
+     String,
+     Text,
++    UniqueConstraint,
+     create_engine,
+ )
+ from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+@@ -50,6 +51,7 @@ class User(Base):
+     todo_lists = relationship(
+         "TodoList", back_populates="user", cascade="all, delete-orphan"
+     )
++    shares = relationship("ListShare", back_populates="user", cascade="all, delete-orphan")
+ 
+ 
+ class TodoList(Base):
+@@ -66,10 +68,40 @@ class TodoList(Base):
+ 
+     user = relationship("User", back_populates="todo_lists")
+     todos = relationship("Todo", back_populates="todo_list", cascade="all, delete-orphan")
++    shares = relationship(
++        "ListShare",
++        back_populates="todo_list",
++        cascade="all, delete-orphan",
++        order_by="ListShare.created_at",
++    )
+ 
+     __table_args__ = (Index("ix_todo_lists_user_position", "user_id", "position"),)
+ 
+ 
++class ListShare(Base):
++    """Read-only access to one list for one recipient (ADR-001).
++
++    Shares leave with their list and their recipient through the ORM cascades on
++    `TodoList.shares` and `User.shares` only: `PRAGMA foreign_keys` is off, so a
++    bulk or raw delete would orphan them.
++    """
++
++    __tablename__ = "list_shares"
++
++    id = Column(String(36), primary_key=True, default=generate_uuid)
++    list_id = Column(String(36), ForeignKey("todo_lists.id", ondelete="CASCADE"), nullable=False)
++    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
++    created_at = Column(DateTime, default=utc_now)
++
++    todo_list = relationship("TodoList", back_populates="shares")
++    user = relationship("User", back_populates="shares")
++
++    __table_args__ = (
++        UniqueConstraint("list_id", "user_id", name="uq_list_shares_list_user"),
++        Index("ix_list_shares_user_list", "user_id", "list_id"),
++    )
++
++
+ class Todo(Base):
+     __tablename__ = "todos"
+ 
+diff --git a/todo-app/src/app/main.py b/todo-app/src/app/main.py
+index 92ecc0c..91f100b 100644
+--- a/todo-app/src/app/main.py
++++ b/todo-app/src/app/main.py
+@@ -3,11 +3,12 @@
+ from contextlib import asynccontextmanager
+ 
+ from fastapi import FastAPI, Request
+-from fastapi.responses import HTMLResponse
++from fastapi.responses import HTMLResponse, RedirectResponse, Response
+ from fastapi.staticfiles import StaticFiles
+ from fastapi.templating import Jinja2Templates
+ from sqlalchemy.exc import SQLAlchemyError
+ 
++from app.core.access import ListAccessDenied
+ from app.database import SessionLocal, Todo, TodoList, User, init_db
+ from app.routes import auth, pages, todo_lists, todos
+ from app.utils import format_date, format_date_input, is_due_today, is_overdue
+@@ -143,11 +144,23 @@ async def db_exception_handler(request: Request, exc: SQLAlchemyError):
+     )
+ 
+ 
++@app.exception_handler(ListAccessDenied)
++async def list_access_denied_handler(request: Request, exc: ListAccessDenied):
++    """Render a refused single-list request (ADR-002); page routes go back to /app."""
++    if not request.url.path.startswith("/api/"):
++        return RedirectResponse(url="/app", status_code=302)
++
++    return templates.TemplateResponse(
++        request=request,
++        name="partials/error.html",
++        context={"error": "List not found" if exc.status_code == 404 else "Not allowed"},
++        status_code=exc.status_code,
++    )
++
++
+ @app.exception_handler(401)
+ async def unauthorized_handler(request: Request, exc):
+     """Handle unauthorized access."""
+-    from fastapi.responses import RedirectResponse, Response
+-
+     # Only use next= for page routes (not API endpoints, which use POST/PUT/DELETE)
+     next_url = request.url.path
+     if next_url.startswith("/api/"):
+diff --git a/todo-app/src/app/routes/auth.py b/todo-app/src/app/routes/auth.py
+index fa2c993..2a908e6 100644
+--- a/todo-app/src/app/routes/auth.py
++++ b/todo-app/src/app/routes/auth.py
+@@ -5,7 +5,6 @@ from typing import Annotated
+ from fastapi import APIRouter, Depends, Form, Request, Response
+ from fastapi.responses import HTMLResponse
+ from fastapi.templating import Jinja2Templates
+-from pydantic import EmailStr, ValidationError
+ from sqlalchemy.orm import Session
+ 
+ from app.core.deps import (
+@@ -17,6 +16,7 @@ from app.core.deps import (
+     set_session_cookie,
+ )
+ from app.database import User, get_db
++from app.utils import is_valid_email
+ 
+ router = APIRouter(prefix="/auth", tags=["auth"])
+ templates = Jinja2Templates(directory="src/app/templates")
+@@ -39,10 +39,7 @@ async def login(
+     db: Session = Depends(get_db),
+ ):
+     """Handle login form submission."""
+-    # Validate email format
+-    try:
+-        EmailStr._validate(email)
+-    except Exception:
++    if not is_valid_email(email):
+         return templates.TemplateResponse(
+             request=request,
+             name="partials/error.html",
+@@ -77,10 +74,7 @@ async def register(
+     db: Session = Depends(get_db),
+ ):
+     """Handle registration form submission."""
+-    # Validate email format
+-    try:
+-        EmailStr._validate(email)
+-    except Exception:
++    if not is_valid_email(email):
+         return templates.TemplateResponse(
+             request=request,
+             name="partials/error.html",
+diff --git a/todo-app/src/app/routes/pages.py b/todo-app/src/app/routes/pages.py
+index 5ee42b5..5fdc31c 100644
+--- a/todo-app/src/app/routes/pages.py
++++ b/todo-app/src/app/routes/pages.py
+@@ -7,8 +7,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse
+ from fastapi.templating import Jinja2Templates
+ from sqlalchemy.orm import Session
+ 
++from app.core.access import AccessLevel, get_list_access
+ from app.core.deps import get_optional_user_id, get_session
+-from app.database import Todo, TodoList, User, get_db
++from app.database import ListShare, Todo, TodoList, User, get_db
+ from app.utils import format_date, format_date_input, is_due_today, is_overdue
+ 
+ router = APIRouter(tags=["pages"])
+@@ -21,6 +22,16 @@ templates.env.globals["format_date"] = format_date
+ templates.env.globals["format_date_input"] = format_date_input
+ 
+ 
++def _shared_with_me(db: Session, user_id: str) -> list[TodoList]:
++    """Lists shared with the user, by name. `any()` rather than a join, which duplicates rows."""
++    return (
++        db.query(TodoList)
++        .filter(TodoList.shares.any(ListShare.user_id == user_id))
++        .order_by(TodoList.name)
++        .all()
++    )
++
++
+ @router.get("/", response_class=HTMLResponse)
+ async def root(
+     session_id: Annotated[Optional[str], Cookie()] = None,
+@@ -100,6 +111,7 @@ async def app_page(
+         context={
+             "user": user,
+             "lists": lists,
++            "shared_lists": _shared_with_me(db, user_id),
+             "active_list": None,
+             "todos": [],
+         },
+@@ -131,13 +143,7 @@ async def app_list_page(
+         .all()
+     )
+ 
+-    # Get the active list
+-    active_list = db.query(TodoList).filter(
+-        TodoList.id == list_id, TodoList.user_id == user_id
+-    ).first()
+-
+-    if not active_list:
+-        return RedirectResponse(url="/app", status_code=302)
++    access = get_list_access(db, list_id, user_id, AccessLevel.VIEWER)
+ 
+     # Get todos for the active list
+     todos = (
+@@ -153,7 +159,9 @@ async def app_list_page(
+         context={
+             "user": user,
+             "lists": lists,
+-            "active_list": active_list,
++            "shared_lists": _shared_with_me(db, user_id),
++            "active_list": access.list,
+             "todos": todos,
++            "access_level": access.level,
+         },
+     )
+diff --git a/todo-app/src/app/routes/todo_lists.py b/todo-app/src/app/routes/todo_lists.py
+index 9b37537..0bc507f 100644
+--- a/todo-app/src/app/routes/todo_lists.py
++++ b/todo-app/src/app/routes/todo_lists.py
+@@ -8,9 +8,10 @@ from fastapi.templating import Jinja2Templates
+ from sqlalchemy import func
+ from sqlalchemy.orm import Session
+ 
++from app.core.access import AccessLevel, ListAccessDenied, get_list_access
+ from app.core.deps import get_current_user_id
+-from app.database import Todo, TodoList, get_db
+-from app.utils import format_date, format_date_input, is_due_today, is_overdue
++from app.database import ListShare, Todo, TodoList, User, get_db
++from app.utils import format_date, format_date_input, is_due_today, is_overdue, is_valid_email
+ 
+ router = APIRouter(prefix="/api/lists", tags=["lists"])
+ templates = Jinja2Templates(directory="src/app/templates")
+@@ -106,17 +107,7 @@ async def get_list(
+     db: Session = Depends(get_db),
+ ):
+     """Get a specific list and its todos."""
+-    list_obj = db.query(TodoList).filter(
+-        TodoList.id == list_id, TodoList.user_id == user_id
+-    ).first()
+-
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "List not found"},
+-            status_code=404,
+-        )
++    access = get_list_access(db, list_id, user_id, AccessLevel.VIEWER)
+ 
+     todos = (
+         db.query(Todo)
+@@ -128,7 +119,7 @@ async def get_list(
+     return templates.TemplateResponse(
+         request=request,
+         name="partials/todo_list_content.html",
+-        context={"list": list_obj, "todos": todos},
++        context={"list": access.list, "todos": todos, "access_level": access.level},
+     )
+ 
+ 
+@@ -143,17 +134,7 @@ async def update_list(
+     db: Session = Depends(get_db),
+ ):
+     """Update a todo list."""
+-    list_obj = db.query(TodoList).filter(
+-        TodoList.id == list_id, TodoList.user_id == user_id
+-    ).first()
+-
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "List not found"},
+-            status_code=404,
+-        )
++    list_obj = get_list_access(db, list_id, user_id, AccessLevel.OWNER).list
+ 
+     # Validate name
+     if not name.strip():
+@@ -176,14 +157,6 @@ async def update_list(
+     db.commit()
+     db.refresh(list_obj)
+ 
+-    # Get updated sidebar
+-    lists = (
+-        db.query(TodoList)
+-        .filter(TodoList.user_id == user_id)
+-        .order_by(TodoList.position)
+-        .all()
+-    )
+-
+     response = templates.TemplateResponse(
+         request=request,
+         name="partials/todo_list_item.html",
+@@ -199,13 +172,8 @@ async def delete_list(
+     user_id: Annotated[str, Depends(get_current_user_id)],
+     db: Session = Depends(get_db),
+ ):
+-    """Delete a todo list (CASCADE deletes todos)."""
+-    list_obj = db.query(TodoList).filter(
+-        TodoList.id == list_id, TodoList.user_id == user_id
+-    ).first()
+-
+-    if not list_obj:
+-        return Response(status_code=404)
++    """Delete a todo list (ORM cascade deletes its todos and shares)."""
++    list_obj = get_list_access(db, list_id, user_id, AccessLevel.OWNER).list
+ 
+     db.delete(list_obj)
+     db.commit()
+@@ -215,6 +183,67 @@ async def delete_list(
+     return response
+ 
+ 
++def _shared_with_response(request: Request, todo_list: TodoList, error: str | None = None):
++    """The owner's "Shared with" section; a share error renders inside it, above the rows."""
++    return templates.TemplateResponse(
++        request=request,
++        name="partials/shared_with.html",
++        context={"list": todo_list, "error": error},
++    )
++
++
++@router.post("/{list_id}/shares", response_class=HTMLResponse)
++async def share_list(
++    request: Request,
++    list_id: str,
++    user_id: Annotated[str, Depends(get_current_user_id)],
++    # Defaults to "" so a blank field reaches validation instead of FastAPI's 422.
++    email: Annotated[str, Form()] = "",
++    db: Session = Depends(get_db),
++):
++    """Share a list read-only with a registered user.
++
++    Validation errors answer 200, like create_list's, because HTMX swaps only 2xx.
++    """
++    todo_list = get_list_access(db, list_id, user_id, AccessLevel.OWNER).list
++
++    if not is_valid_email(email):
++        return _shared_with_response(request, todo_list, "Invalid email format")
++
++    # Exact match, the lookup login uses (GAP-D07 stays).
++    recipient = db.query(User).filter(User.email == email).first()
++    if recipient is None:
++        return _shared_with_response(request, todo_list, "No account with that email")
++    if recipient.id == todo_list.user_id:
++        return _shared_with_response(request, todo_list, "You already own this list")
++    if any(share.user_id == recipient.id for share in todo_list.shares):
++        return _shared_with_response(request, todo_list, f"Already shared with {email}")
++
++    db.add(ListShare(list_id=todo_list.id, user_id=recipient.id))
++    db.commit()
++    db.refresh(todo_list)
++    return _shared_with_response(request, todo_list)
++
++
++@router.delete("/{list_id}/shares/{recipient_id}", response_class=HTMLResponse)
++async def revoke_share(
++    request: Request,
++    list_id: str,
++    recipient_id: str,
++    user_id: Annotated[str, Depends(get_current_user_id)],
++    db: Session = Depends(get_db),
++):
++    """End a share. A share already gone (a second tab) just re-renders the section."""
++    todo_list = get_list_access(db, list_id, user_id, AccessLevel.OWNER).list
++
++    db.query(ListShare).filter(
++        ListShare.list_id == todo_list.id, ListShare.user_id == recipient_id
++    ).delete()
++    db.commit()
++    db.refresh(todo_list)
++    return _shared_with_response(request, todo_list)
++
++
+ @router.post("/reorder", response_class=HTMLResponse)
+ async def reorder_lists(
+     request: Request,
+@@ -223,6 +252,16 @@ async def reorder_lists(
+     db: Session = Depends(get_db),
+ ):
+     """Reorder lists based on drag-and-drop. list_id contains IDs in new order."""
++    # A list shared with the user is not theirs to order: refuse the whole request.
++    # Ids the user has no access to are skipped below, as before sharing.
++    names_shared_list = (
++        db.query(ListShare.id)
++        .filter(ListShare.user_id == user_id, ListShare.list_id.in_(list_id))
++        .first()
++    )
++    if names_shared_list:
++        raise ListAccessDenied(403)
++
+     # Update positions based on order received
+     for position, lid in enumerate(list_id):
+         list_obj = db.query(TodoList).filter(
+diff --git a/todo-app/src/app/routes/todos.py b/todo-app/src/app/routes/todos.py
+index 74f5976..d891e80 100644
+--- a/todo-app/src/app/routes/todos.py
++++ b/todo-app/src/app/routes/todos.py
+@@ -9,8 +9,9 @@ from fastapi.templating import Jinja2Templates
+ from sqlalchemy import func
+ from sqlalchemy.orm import Session
+ 
++from app.core.access import AccessLevel, ListAccessDenied, get_list_access
+ from app.core.deps import get_current_user_id
+-from app.database import Todo, TodoList, get_db
++from app.database import Todo, get_db
+ from app.utils import format_date, format_date_input, is_due_today, is_overdue
+ 
+ router = APIRouter(prefix="/api/todos", tags=["todos"])
+@@ -23,13 +24,6 @@ templates.env.globals["format_date"] = format_date
+ templates.env.globals["format_date_input"] = format_date_input
+ 
+ 
+-def _verify_list_access(db: Session, list_id: str, user_id: str) -> TodoList | None:
+-    """Verify user owns the list and return it."""
+-    return db.query(TodoList).filter(
+-        TodoList.id == list_id, TodoList.user_id == user_id
+-    ).first()
+-
+-
+ def _get_list_todo_count(db: Session, list_id: str) -> int:
+     """Get the count of incomplete todos in a list."""
+     return db.query(func.count(Todo.id)).filter(
+@@ -46,15 +40,7 @@ async def search_todos(
+     db: Session = Depends(get_db),
+ ):
+     """Search todos by title in a specific list."""
+-    # Verify list access
+-    list_obj = _verify_list_access(db, list_id, user_id)
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "List not found"},
+-            status_code=404,
+-        )
++    access = get_list_access(db, list_id, user_id, AccessLevel.VIEWER)
+ 
+     query = db.query(Todo).filter(Todo.list_id == list_id)
+ 
+@@ -66,7 +52,12 @@ async def search_todos(
+     return templates.TemplateResponse(
+         request=request,
+         name="partials/todos_list.html",
+-        context={"todos": todos, "list": list_obj, "search_query": q},
++        context={
++            "todos": todos,
++            "list": access.list,
++            "search_query": q,
++            "access_level": access.level,
++        },
+     )
+ 
+ 
+@@ -79,15 +70,7 @@ async def create_todo(
+     db: Session = Depends(get_db),
+ ):
+     """Create a new todo (quick add with title only)."""
+-    # Verify list access
+-    list_obj = _verify_list_access(db, list_id, user_id)
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "List not found"},
+-            status_code=404,
+-        )
++    list_obj = get_list_access(db, list_id, user_id, AccessLevel.OWNER).list
+ 
+     # Validate title
+     if not title.strip():
+@@ -143,27 +126,14 @@ async def get_todo(
+     """Get a single todo item."""
+     todo = db.query(Todo).filter(Todo.id == todo_id).first()
+     if not todo:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Todo not found"},
+-            status_code=404,
+-        )
++        raise ListAccessDenied(404)
+ 
+-    # Verify access
+-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Not authorized"},
+-            status_code=403,
+-        )
++    access = get_list_access(db, todo.list_id, user_id, AccessLevel.VIEWER)
+ 
+     return templates.TemplateResponse(
+         request=request,
+         name="partials/todo_item.html",
+-        context={"todo": todo},
++        context={"todo": todo, "access_level": access.level},
+     )
+ 
+ 
+@@ -181,22 +151,9 @@ async def update_todo(
+     """Update a todo item."""
+     todo = db.query(Todo).filter(Todo.id == todo_id).first()
+     if not todo:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Todo not found"},
+-            status_code=404,
+-        )
++        raise ListAccessDenied(404)
+ 
+-    # Verify access
+-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Not authorized"},
+-            status_code=403,
+-        )
++    get_list_access(db, todo.list_id, user_id, AccessLevel.OWNER)
+ 
+     # Validate title
+     if not title.strip():
+@@ -251,22 +208,9 @@ async def toggle_todo(
+     """Toggle todo completion status."""
+     todo = db.query(Todo).filter(Todo.id == todo_id).first()
+     if not todo:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Todo not found"},
+-            status_code=404,
+-        )
++        raise ListAccessDenied(404)
+ 
+-    # Verify access
+-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+-    if not list_obj:
+-        return templates.TemplateResponse(
+-            request=request,
+-            name="partials/error.html",
+-            context={"error": "Not authorized"},
+-            status_code=403,
+-        )
++    list_obj = get_list_access(db, todo.list_id, user_id, AccessLevel.OWNER).list
+ 
+     # Toggle completion
+     todo.is_completed = not todo.is_completed
+@@ -294,12 +238,9 @@ async def delete_todo(
+     """Delete a todo item."""
+     todo = db.query(Todo).filter(Todo.id == todo_id).first()
+     if not todo:
+-        return Response(status_code=404)
++        raise ListAccessDenied(404)
+ 
+-    # Verify access
+-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+-    if not list_obj:
+-        return Response(status_code=403)
++    get_list_access(db, todo.list_id, user_id, AccessLevel.OWNER)
+ 
+     list_id = todo.list_id
+     db.delete(todo)
+@@ -323,12 +264,9 @@ async def reorder_todo(
+     """Reorder a todo to a new position (drag-drop)."""
+     todo = db.query(Todo).filter(Todo.id == todo_id).first()
+     if not todo:
+-        return Response(status_code=404)
++        raise ListAccessDenied(404)
+ 
+-    # Verify access
+-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+-    if not list_obj:
+-        return Response(status_code=403)
++    get_list_access(db, todo.list_id, user_id, AccessLevel.OWNER)
+ 
+     old_position = todo.position
+     new_position = position
+diff --git a/todo-app/src/app/static/css/styles.css b/todo-app/src/app/static/css/styles.css
+index e664d49..61381e5 100644
+--- a/todo-app/src/app/static/css/styles.css
++++ b/todo-app/src/app/static/css/styles.css
+@@ -120,10 +120,27 @@ body {
+     margin: 0;
+ }
+ 
+-.sidebar-lists {
++.sidebar-scroll {
+     flex: 1;
+     overflow-y: auto;
++}
++
++.sidebar-lists {
++    padding: 8px;
++}
++
++.sidebar-shared {
+     padding: 8px;
++    border-top: 1px solid var(--color-border);
++}
++
++.sidebar-section-heading {
++    padding: 8px 12px 4px;
++    font-size: 12px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.04em;
++    color: var(--color-text-muted);
+ }
+ 
+ /* ==================== LIST ITEMS IN SIDEBAR ==================== */
+@@ -280,6 +297,11 @@ body {
+     display: flex;
+ }
+ 
++/* Shared items have no actions, so the count stays visible on hover */
++.shared-list-item:hover .list-count {
++    display: inline;
++}
++
+ .empty-sidebar {
+     padding: 32px 16px;
+     text-align: center;
+@@ -330,6 +352,12 @@ body {
+     margin-top: 4px;
+ }
+ 
++.list-header-shared-by {
++    color: var(--color-text-muted);
++    font-size: 14px;
++    margin-top: 4px;
++}
++
+ .list-header-actions {
+     display: flex;
+     gap: 4px;
+@@ -365,6 +393,49 @@ sl-button sl-icon[slot="prefix"] {
+     font-size: 16px;
+ }
+ 
++/* ==================== SHARED WITH ==================== */
++.shared-with {
++    margin-bottom: 24px;
++    padding: 12px 16px;
++    background: var(--color-bg-card);
++    border: 1px solid var(--color-border);
++    border-radius: var(--radius);
++}
++
++.shared-with sl-alert {
++    margin-bottom: 12px;
++}
++
++.shared-with-heading {
++    font-size: 12px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.04em;
++    color: var(--color-text-muted);
++    margin-bottom: 4px;
++}
++
++.shared-with-row {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 8px;
++    padding: 2px 0;
++}
++
++.shared-with-email {
++    font-size: 14px;
++    min-width: 0;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++}
++
++.shared-with-empty {
++    font-size: 14px;
++    color: var(--color-text-muted);
++}
++
+ /* ==================== TODO ITEMS ==================== */
+ .todos-list {
+     display: flex;
+diff --git a/todo-app/src/app/static/js/app.js b/todo-app/src/app/static/js/app.js
+index 81f1767..6c741ac 100644
+--- a/todo-app/src/app/static/js/app.js
++++ b/todo-app/src/app/static/js/app.js
+@@ -124,6 +124,13 @@ function openEditTodoDialog(id, title, note, dueDate, priority) {
+     dialog.show();
+ }
+ 
++// Share dialog - lives in the owner's list view, so it is swapped in with the list
++function openShareDialog() {
++    const dialog = document.getElementById('share-dialog');
++    document.getElementById('share-form').reset();
++    dialog.show();
++}
++
+ // Delete confirmations
+ let pendingDelete = null;
+ 
+diff --git a/todo-app/src/app/templates/app.html b/todo-app/src/app/templates/app.html
+index 98f46a0..99e3631 100644
+--- a/todo-app/src/app/templates/app.html
++++ b/todo-app/src/app/templates/app.html
+@@ -34,18 +34,31 @@
+                 </sl-button>
+             </div>
+ 
+-            <form id="sidebar-lists" class="sidebar-lists"
+-                  hx-post="/api/lists/reorder"
+-                  hx-trigger="end"
+-                  hx-swap="innerHTML">
+-                {% for list in lists %}
+-                {% include "partials/todo_list_item.html" %}
+-                {% else %}
+-                <div class="empty-sidebar">
+-                    <p>No lists yet. Create your first list!</p>
+-                </div>
+-                {% endfor %}
+-            </form>
++            <div class="sidebar-scroll">
++                <form id="sidebar-lists" class="sidebar-lists"
++                      hx-post="/api/lists/reorder"
++                      hx-trigger="end"
++                      hx-swap="innerHTML">
++                    {% for list in lists %}
++                    {% include "partials/todo_list_item.html" %}
++                    {% else %}
++                    <div class="empty-sidebar">
++                        <p>No lists yet. Create your first list!</p>
++                    </div>
++                    {% endfor %}
++                </form>
++
++                {#- Outside the reorder form: shared items carry no list_id, so an own-list
++                    reorder never submits a shared list and is never refused for it. #}
++                {% if shared_lists %}
++                <section class="sidebar-shared" id="shared-with-me">
++                    <h3 class="sidebar-section-heading">Shared with me</h3>
++                    {% for list in shared_lists %}
++                    {% include "partials/shared_list_item.html" %}
++                    {% endfor %}
++                </section>
++                {% endif %}
++            </div>
+         </aside>
+ 
+         <!-- Main area -->
+@@ -177,7 +190,7 @@
+     // Close dialog on successful form submission
+     document.body.addEventListener('htmx:afterRequest', (evt) => {
+         if (evt.detail.successful) {
+-            const dialogs = ['add-list-dialog', 'edit-list-dialog', 'edit-todo-dialog'];
++            const dialogs = ['add-list-dialog', 'edit-list-dialog', 'edit-todo-dialog', 'share-dialog'];
+             dialogs.forEach(id => {
+                 const dialog = document.getElementById(id);
+                 if (dialog && dialog.open) {
+diff --git a/todo-app/src/app/templates/partials/shared_list_item.html b/todo-app/src/app/templates/partials/shared_list_item.html
+new file mode 100644
+index 0000000..07bc139
+--- /dev/null
++++ b/todo-app/src/app/templates/partials/shared_list_item.html
+@@ -0,0 +1,13 @@
++<div class="list-item shared-list-item {% if active_list and active_list.id == list.id %}active{% endif %}"
++     id="list-{{ list.id }}"
++     hx-get="/api/lists/{{ list.id }}"
++     hx-target="#main-content"
++     hx-swap="innerHTML"
++     hx-push-url="/app/lists/{{ list.id }}">
++    <div class="list-color-indicator" style="background-color: {{ list.color }}"></div>
++    <div class="list-info">
++        <span class="list-name">{{ list.name }}</span>
++        <span class="list-description">{{ list.user.email }}</span>
++    </div>
++    <span class="list-count" id="list-{{ list.id }}-count">{{ list.todos | selectattr('is_completed', 'false') | list | length }}</span>
++</div>
+diff --git a/todo-app/src/app/templates/partials/shared_with.html b/todo-app/src/app/templates/partials/shared_with.html
+new file mode 100644
+index 0000000..19722bf
+--- /dev/null
++++ b/todo-app/src/app/templates/partials/shared_with.html
+@@ -0,0 +1,22 @@
++{#- The owner's "Shared with" section. Revoke uses hx-delete, not an inline handler,
++    so a recipient's email never reaches a JavaScript string (GAP-D03). #}
++<section class="shared-with" id="shared-with">
++    {% if error %}
++    {% include "partials/error.html" %}
++    {% endif %}
++    <h3 class="shared-with-heading">Shared with</h3>
++    {% for share in list.shares %}
++    <div class="shared-with-row">
++        <span class="shared-with-email">{{ share.user.email }}</span>
++        <sl-icon-button name="x-lg"
++                        label="Revoke access for {{ share.user.email }}"
++                        class="revoke-share-btn danger-icon"
++                        hx-delete="/api/lists/{{ list.id }}/shares/{{ share.user_id }}"
++                        hx-target="#shared-with"
++                        hx-swap="outerHTML">
++        </sl-icon-button>
++    </div>
++    {% else %}
++    <p class="shared-with-empty">Not shared with anyone</p>
++    {% endfor %}
++</section>
+diff --git a/todo-app/src/app/templates/partials/todo_item.html b/todo-app/src/app/templates/partials/todo_item.html
+index c1701e8..2d28d58 100644
+--- a/todo-app/src/app/templates/partials/todo_item.html
++++ b/todo-app/src/app/templates/partials/todo_item.html
+@@ -5,6 +5,9 @@
+      data-todo-note="{{ (todo.note or '') | e }}"
+      data-todo-due-date="{{ format_date_input(todo.due_date) }}"
+      data-todo-priority="{{ todo.priority }}">
++    {#- A response that passes no access level renders the owner's row. #}
++    {% set read_only = access_level == "viewer" %}
++    {% if not read_only %}
+     <sl-icon name="grip-vertical" class="todo-drag-handle"></sl-icon>
+     <div class="todo-checkbox">
+         <sl-checkbox
+@@ -14,6 +17,7 @@
+             hx-swap="outerHTML">
+         </sl-checkbox>
+     </div>
++    {% endif %}
+ 
+     <div class="todo-content">
+         <span class="todo-title">{{ todo.title }}</span>
+@@ -33,6 +37,7 @@
+         </div>
+     </div>
+ 
++    {% if not read_only %}
+     <div class="todo-actions">
+         <sl-icon-button name="pencil"
+                         label="Edit todo"
+@@ -45,4 +50,5 @@
+                         onclick="confirmDeleteTodo('{{ todo.id }}', '{{ todo.title | e }}')">
+         </sl-icon-button>
+     </div>
++    {% endif %}
+ </div>
+diff --git a/todo-app/src/app/templates/partials/todo_list_content.html b/todo-app/src/app/templates/partials/todo_list_content.html
+index 315a049..ee26e60 100644
+--- a/todo-app/src/app/templates/partials/todo_list_content.html
++++ b/todo-app/src/app/templates/partials/todo_list_content.html
+@@ -1,4 +1,6 @@
+ {% set current_list = list if list is defined else active_list %}
++{#- A response that passes no access level renders the owner's view. #}
++{% set read_only = access_level == "viewer" %}
+ <div class="list-content" id="list-content"
+      data-list-id="{{ current_list.id }}"
+      data-list-name="{{ current_list.name | e }}"
+@@ -12,9 +14,18 @@
+                 {% if current_list.description %}
+                 <p class="list-header-description">{{ current_list.description }}</p>
+                 {% endif %}
++                {% if read_only %}
++                <p class="list-header-shared-by">Shared by {{ current_list.user.email }} · view only</p>
++                {% endif %}
+             </div>
+         </div>
++        {% if not read_only %}
+         <div class="list-header-actions">
++            <sl-icon-button name="share"
++                            label="Share list"
++                            class="share-list-btn"
++                            onclick="openShareDialog()">
++            </sl-icon-button>
+             <sl-icon-button name="pencil"
+                             label="Edit list"
+                             class="edit-list-header-btn"
+@@ -26,6 +37,7 @@
+                             onclick="confirmDeleteList('{{ current_list.id }}', '{{ current_list.name | e }}')">
+             </sl-icon-button>
+         </div>
++        {% endif %}
+     </div>
+ 
+     <!-- Search -->
+@@ -43,6 +55,7 @@
+         </sl-input>
+     </div>
+ 
++    {% if not read_only %}
+     <!-- Quick add todo -->
+     <form class="quick-add-form"
+           hx-post="/api/todos"
+@@ -62,6 +75,32 @@
+         </sl-button>
+     </form>
+ 
++    {% with list = current_list %}
++    {% include "partials/shared_with.html" %}
++    {% endwith %}
++
++    <!-- Share dialog: one email field, submitted with Enter -->
++    <sl-dialog label="Share list" id="share-dialog">
++        <form id="share-form"
++              hx-post="/api/lists/{{ current_list.id }}/shares"
++              hx-target="#shared-with"
++              hx-swap="outerHTML">
++            <div class="form-group">
++                <label for="share-email">Email</label>
++                <sl-input id="share-email" name="email" type="email"
++                          placeholder="name@example.com" autocomplete="off">
++                    <sl-icon slot="prefix" name="envelope"></sl-icon>
++                </sl-input>
++            </div>
++
++            <div slot="footer" class="dialog-footer">
++                <sl-button variant="default" onclick="document.getElementById('share-dialog').hide()">Cancel</sl-button>
++                <sl-button type="submit" variant="primary">Share</sl-button>
++            </div>
++        </form>
++    </sl-dialog>
++    {% endif %}
++
+     <!-- Todos list -->
+     <div id="todos-list" class="todos-list">
+         {% include "partials/todos_list.html" %}
+diff --git a/todo-app/src/app/templates/partials/todos_list.html b/todo-app/src/app/templates/partials/todos_list.html
+index 5644410..5ab5ba9 100644
+--- a/todo-app/src/app/templates/partials/todos_list.html
++++ b/todo-app/src/app/templates/partials/todos_list.html
+@@ -7,6 +7,8 @@
+     <sl-icon name="inbox" class="empty-icon"></sl-icon>
+     {% if search_query %}
+     <p>No todos match "{{ search_query }}"</p>
++    {% elif access_level == "viewer" %}
++    <p>No todos in this list yet.</p>
+     {% else %}
+     <p>No todos yet. Add your first task above!</p>
+     {% endif %}
+diff --git a/todo-app/src/app/utils.py b/todo-app/src/app/utils.py
+index 358659a..f8b596a 100644
+--- a/todo-app/src/app/utils.py
++++ b/todo-app/src/app/utils.py
+@@ -3,6 +3,8 @@
+ from datetime import date, datetime
+ from typing import TYPE_CHECKING
+ 
++from pydantic import EmailStr
++
+ if TYPE_CHECKING:
+     from app.database import Todo
+ 
+@@ -42,3 +44,12 @@ def format_date_input(dt: datetime | date | None) -> str:
+     if isinstance(dt, datetime):
+         dt = dt.date()
+     return dt.strftime("%Y-%m-%d")
++
++
++def is_valid_email(email: str) -> bool:
++    """The email check every form uses: login, registration and sharing."""
++    try:
++        EmailStr._validate(email)
++    except Exception:
++        return False
++    return True
+diff --git a/todo-app/tests/test_sharing.py b/todo-app/tests/test_sharing.py
+new file mode 100644
+index 0000000..b9a5a07
+--- /dev/null
++++ b/todo-app/tests/test_sharing.py
+@@ -0,0 +1,784 @@
++"""Tests for view-only list sharing."""
++
++import re
++import time
++from datetime import date, datetime, timedelta
++
++import pytest
++from sqlalchemy.exc import IntegrityError
++
++from app.core.access import AccessLevel, ListAccessDenied, get_list_access
++from app.core.deps import create_session
++from app.database import ListShare, Todo, TodoList, User
++
++
++# ---------------------------------------------------------------- fixtures
++
++
++def _user(db, email):
++    user = User(email=email, password="secret123")
++    db.add(user)
++    db.commit()
++    db.refresh(user)
++    return user
++
++
++def _list(db, owner, name, position=0, color="#3b82f6"):
++    todo_list = TodoList(user_id=owner.id, name=name, color=color, position=position)
++    db.add(todo_list)
++    db.commit()
++    db.refresh(todo_list)
++    return todo_list
++
++
++def _share(db, todo_list, recipient):
++    share = ListShare(list_id=todo_list.id, user_id=recipient.id)
++    db.add(share)
++    db.commit()
++    return share
++
++
++def _share_count(db, todo_list):
++    return db.query(ListShare).filter(ListShare.list_id == todo_list.id).count()
++
++
++def login_as(client, user):
++    client.cookies.set("session_id", create_session(user.id))
++    return client
++
++
++@pytest.fixture
++def demo(db_session):
++    return _user(db_session, "demo@example.com")
++
++
++@pytest.fixture
++def bob(db_session):
++    return _user(db_session, "bob@example.com")
++
++
++@pytest.fixture
++def carol(db_session):
++    return _user(db_session, "carol@example.com")
++
++
++@pytest.fixture
++def eve(db_session):
++    return _user(db_session, "eve@example.com")
++
++
++@pytest.fixture
++def groceries(db_session, demo):
++    """demo's "Groceries" with three todos, one completed."""
++    todo_list = _list(db_session, demo, "Groceries", color="#22c55e")
++    db_session.add_all(
++        [
++            Todo(list_id=todo_list.id, title="Bread", priority="low", position=0),
++            Todo(list_id=todo_list.id, title="Eggs", priority="medium", position=1),
++            Todo(
++                list_id=todo_list.id,
++                title="Butter",
++                priority="high",
++                position=2,
++                is_completed=True,
++            ),
++        ]
++    )
++    db_session.commit()
++    db_session.refresh(todo_list)
++    return todo_list
++
++
++class TestShareModel:
++    """Shares are one per (list, recipient) and leave with their list and recipient."""
++
++    def test_a_second_share_for_the_same_list_and_recipient_is_rejected(
++        self, db_session, groceries, bob
++    ):
++        _share(db_session, groceries, bob)
++        db_session.add(ListShare(list_id=groceries.id, user_id=bob.id))
++        with pytest.raises(IntegrityError):
++            db_session.commit()
++        db_session.rollback()
++        assert _share_count(db_session, groceries) == 1
++
++    def test_deleting_a_shared_list_removes_its_shares(self, db_session, groceries, bob, carol):
++        _share(db_session, groceries, bob)
++        _share(db_session, groceries, carol)
++
++        db_session.delete(groceries)
++        db_session.commit()
++
++        assert db_session.query(ListShare).count() == 0
++
++    def test_deleting_a_recipient_removes_their_shares(self, db_session, groceries, bob, carol):
++        _share(db_session, groceries, bob)
++        _share(db_session, groceries, carol)
++
++        db_session.delete(bob)
++        db_session.commit()
++
++        remaining = db_session.query(ListShare).all()
++        assert [s.user_id for s in remaining] == [carol.id]
++
++
++class TestListAccess:
++    """One access function decides owner, viewer or refusal (ADR-001, ADR-002).
++
++    Entered at the function rather than a route: it is the single place access
++    is decided, and every route test below goes through it.
++    """
++
++    @pytest.fixture
++    def shared(self, db_session, groceries, bob):
++        _share(db_session, groceries, bob)
++        return groceries
++
++    @pytest.mark.parametrize("required", [AccessLevel.OWNER, AccessLevel.VIEWER])
++    def test_the_owner_gets_the_list_with_owner_access(self, db_session, shared, demo, required):
++        access = get_list_access(db_session, shared.id, demo.id, required)
++        assert access.list.id == shared.id
++        assert access.level == AccessLevel.OWNER
++
++    def test_a_recipient_gets_the_list_with_viewer_access_when_viewer_is_required(
++        self, db_session, shared, bob
++    ):
++        access = get_list_access(db_session, shared.id, bob.id, AccessLevel.VIEWER)
++        assert access.list.id == shared.id
++        assert access.level == AccessLevel.VIEWER
++
++    def test_a_recipient_is_refused_with_403_when_owner_is_required(self, db_session, shared, bob):
++        with pytest.raises(ListAccessDenied) as refusal:
++            get_list_access(db_session, shared.id, bob.id, AccessLevel.OWNER)
++        assert refusal.value.status_code == 403
++
++    @pytest.mark.parametrize("required", [AccessLevel.OWNER, AccessLevel.VIEWER])
++    def test_a_stranger_is_refused_with_404(self, db_session, shared, eve, required):
++        with pytest.raises(ListAccessDenied) as refusal:
++            get_list_access(db_session, shared.id, eve.id, required)
++        assert refusal.value.status_code == 404
++
++    def test_a_missing_list_is_refused_with_404(self, db_session, demo):
++        with pytest.raises(ListAccessDenied) as refusal:
++            get_list_access(db_session, "no-such-list", demo.id, AccessLevel.VIEWER)
++        assert refusal.value.status_code == 404
++
++    def test_the_level_argument_has_no_default(self, db_session, shared, demo):
++        with pytest.raises(TypeError):
++            get_list_access(db_session, shared.id, demo.id)
++
++
++def _snapshot(db, todo_list):
++    """Everything a refused request must leave unchanged on one list."""
++    db.expire_all()
++    owner_lists = (
++        db.query(TodoList).filter(TodoList.user_id == todo_list.user_id).order_by(TodoList.id).all()
++    )
++    todos = db.query(Todo).filter(Todo.list_id == todo_list.id).order_by(Todo.id).all()
++    shares = db.query(ListShare).filter(ListShare.list_id == todo_list.id).all()
++    return (
++        [(l.id, l.name, l.description, l.color, l.position) for l in owner_lists],
++        [(t.id, t.title, t.note, t.is_completed, t.priority, t.due_date, t.position) for t in todos],
++        sorted(s.user_id for s in shares),
++    )
++
++
++# Each list and todo change a non-owner might send: (name, method, url, form data).
++# The share and revoke routes have their own matrix in TestShare and TestRevoke.
++def _changes(todo_list, todo):
++    return [
++        ("create todo", "POST", "/api/todos", {"list_id": todo_list.id, "title": "Hacked"}),
++        ("update todo", "PUT", f"/api/todos/{todo.id}", {"title": "Hacked", "priority": "high"}),
++        ("toggle todo", "PATCH", f"/api/todos/{todo.id}/toggle", None),
++        ("delete todo", "DELETE", f"/api/todos/{todo.id}", None),
++        ("reorder todo", "POST", f"/api/todos/{todo.id}/reorder", {"position": 2}),
++        ("update list", "PUT", f"/api/lists/{todo_list.id}", {"name": "Hacked", "color": "#000000"}),
++        ("delete list", "DELETE", f"/api/lists/{todo_list.id}", None),
++        ("reorder lists", "POST", "/api/lists/reorder", {"list_id": [todo_list.id]}),
++    ]
++
++
++def _reads(todo_list, todo):
++    return [
++        ("list fragment", "GET", f"/api/lists/{todo_list.id}"),
++        ("search", "GET", f"/api/todos/search?list_id={todo_list.id}&q=b"),
++        ("single todo", "GET", f"/api/todos/{todo.id}"),
++    ]
++
++
++def _send(client, method, url, data=None):
++    return client.request(method, url, data=data, follow_redirects=False)
++
++
++CHANGE_NAMES = [c[0] for c in _changes(TodoList(id="x"), Todo(id="y"))]
++READ_NAMES = [r[0] for r in _reads(TodoList(id="x"), Todo(id="y"))]
++
++
++class TestAccessMatrix:
++    """Every list and todo route against owner, viewer and stranger."""
++
++    @pytest.fixture
++    def setup(self, client, db_session, groceries, demo, bob, carol, eve):
++        _share(db_session, groceries, bob)
++        _share(db_session, groceries, carol)
++        todo = groceries.todos[0]
++        return client, groceries, todo
++
++    @pytest.mark.parametrize("change", CHANGE_NAMES)
++    def test_a_recipient_is_refused_every_change_with_403_and_nothing_changes(
++        self, setup, db_session, bob, change
++    ):
++        client, groceries, todo = setup
++        _, method, url, data = next(c for c in _changes(groceries, todo) if c[0] == change)
++        before = _snapshot(db_session, groceries)
++
++        response = _send(login_as(client, bob), method, url, data)
++
++        assert response.status_code == 403
++        assert _snapshot(db_session, groceries) == before
++
++    # A stranger's list reorder ignores ids they cannot see, as today (tested below).
++    @pytest.mark.parametrize("change", [n for n in CHANGE_NAMES if n != "reorder lists"])
++    def test_a_stranger_gets_404_for_every_change_and_nothing_changes(
++        self, setup, db_session, eve, change
++    ):
++        client, groceries, todo = setup
++        _, method, url, data = next(c for c in _changes(groceries, todo) if c[0] == change)
++        before = _snapshot(db_session, groceries)
++
++        response = _send(login_as(client, eve), method, url, data)
++
++        assert response.status_code == 404
++        assert _snapshot(db_session, groceries) == before
++
++    @pytest.mark.parametrize(
++        "change", ["update todo", "toggle todo", "delete todo", "reorder todo", "single todo"]
++    )
++    def test_a_stranger_cannot_tell_a_foreign_todo_from_a_missing_one(self, setup, eve, change):
++        client, groceries, todo = setup
++        routes = {c[0]: (c[1], c[2], c[3]) for c in _changes(groceries, todo)}
++        routes.update({r[0]: (r[1], r[2], None) for r in _reads(groceries, todo)})
++        method, url, data = routes[change]
++        login_as(client, eve)
++
++        foreign = _send(client, method, url, data)
++        missing = _send(client, method, url.replace(todo.id, "no-such-todo"), data)
++
++        assert (foreign.status_code, foreign.content) == (missing.status_code, missing.content)
++
++    @pytest.mark.parametrize("read", READ_NAMES)
++    def test_a_stranger_gets_404_for_every_read(self, setup, eve, read):
++        client, groceries, todo = setup
++        _, method, url = next(r for r in _reads(groceries, todo) if r[0] == read)
++
++        response = _send(login_as(client, eve), method, url)
++
++        assert response.status_code == 404
++        assert b"Groceries" not in response.content
++        assert b"Bread" not in response.content
++
++    def test_a_stranger_opening_the_list_page_is_redirected_to_app(self, setup, eve):
++        client, groceries, _ = setup
++        response = _send(login_as(client, eve), "GET", f"/app/lists/{groceries.id}")
++        assert response.status_code == 302
++        assert response.headers["location"] == "/app"
++
++    def test_a_strangers_list_reorder_ignores_ids_they_cannot_see(
++        self, setup, db_session, eve
++    ):
++        client, groceries, _ = setup
++        own = _list(db_session, eve, "Eve's", position=0)
++        before = _snapshot(db_session, groceries)
++
++        response = _send(
++            login_as(client, eve), "POST", "/api/lists/reorder", {"list_id": [groceries.id, own.id]}
++        )
++
++        assert response.status_code == 200
++        assert _snapshot(db_session, groceries) == before
++        db_session.refresh(own)
++        assert own.position == 1
++
++    @pytest.mark.parametrize("read", READ_NAMES)
++    def test_a_recipient_can_read(self, setup, bob, read):
++        client, groceries, todo = setup
++        _, method, url = next(r for r in _reads(groceries, todo) if r[0] == read)
++        assert _send(login_as(client, bob), method, url).status_code == 200
++
++    def test_a_recipient_reordering_with_a_shared_list_among_the_ids_changes_no_position(
++        self, setup, db_session, bob
++    ):
++        client, groceries, _ = setup
++        work = _list(db_session, bob, "Work", position=0)
++        home = _list(db_session, bob, "Home", position=1)
++
++        response = _send(
++            login_as(client, bob),
++            "POST",
++            "/api/lists/reorder",
++            {"list_id": [home.id, groceries.id, work.id]},
++        )
++
++        assert response.status_code == 403
++        db_session.expire_all()
++        assert (work.position, home.position, groceries.position) == (0, 1, 0)
++
++    def test_a_recipient_reorders_his_own_lists(self, setup, db_session, bob):
++        client, groceries, _ = setup
++        work = _list(db_session, bob, "Work", position=0)
++        home = _list(db_session, bob, "Home", position=1)
++
++        response = _send(
++            login_as(client, bob), "POST", "/api/lists/reorder", {"list_id": [home.id, work.id]}
++        )
++
++        assert response.status_code == 200
++        db_session.expire_all()
++        assert (home.position, work.position) == (0, 1)
++        assert b"Groceries" not in response.content  # the swapped own-lists form
++
++    @pytest.mark.parametrize("change", [n for n in CHANGE_NAMES if n != "reorder lists"])
++    def test_the_owner_changes_a_shared_list_as_an_unshared_one(self, setup, demo, change):
++        client, groceries, todo = setup
++        _, method, url, data = next(c for c in _changes(groceries, todo) if c[0] == change)
++
++        response = _send(login_as(client, demo), method, url, data)
++
++        assert response.status_code == 200
++        if change in ("create todo", "update todo", "toggle todo"):
++            assert b"hx-patch=\"/api/todos/" in response.content  # completion checkbox
++            assert b"edit-todo-btn" in response.content
++            assert b"delete-todo-btn" in response.content
++            assert b"todo-drag-handle" in response.content
++
++    def test_the_owner_reorders_lists_including_the_shared_one(self, setup, db_session, demo):
++        client, groceries, _ = setup
++        other = _list(db_session, demo, "Other", position=1)
++        response = _send(
++            login_as(client, demo), "POST", "/api/lists/reorder", {"list_id": [other.id, groceries.id]}
++        )
++        assert response.status_code == 200
++        db_session.expire_all()
++        assert (other.position, groceries.position) == (0, 1)
++
++    @pytest.mark.parametrize("read", READ_NAMES)
++    def test_the_owner_reads_with_change_controls(self, setup, demo, read):
++        client, groceries, todo = setup
++        _, method, url = next(r for r in _reads(groceries, todo) if r[0] == read)
++        response = _send(login_as(client, demo), method, url)
++        assert response.status_code == 200
++        assert b"edit-todo-btn" in response.content
++
++
++def _shared_with_me_section(html):
++    start = html.find('id="shared-with-me"')
++    if start == -1:
++        return ""
++    end = html.find("</aside>", start)
++    return html[start:end]
++
++
++# What a recipient must never be shown: (control, marker in the owner's HTML).
++CHANGE_CONTROLS = [
++    ("quick-add field", 'class="quick-add-form"'),
++    ("completion checkbox", "<sl-checkbox"),
++    ("todo edit", "edit-todo-btn"),
++    ("todo delete", "delete-todo-btn"),
++    ("todo drag", "todo-drag-handle"),
++    ("list edit", "edit-list-header-btn"),
++    ("list delete", "delete-list-header-btn"),
++    ("share form", 'id="share-form"'),
++    ('"Shared with" section', 'id="shared-with"'),
++]
++
++
++def _todo_classes(html, todo_id):
++    match = re.search(r'<div class="([^"]*)"\s+id="todo-' + re.escape(todo_id) + '"', html)
++    assert match, f"todo {todo_id} not rendered"
++    return match.group(1).split()
++
++
++class TestRecipientView:
++    """A recipient reads the owner's current list read-only."""
++
++    @pytest.fixture
++    def food(self, client, db_session, demo, bob):
++        todo_list = _list(db_session, demo, "Groceries")
++        today = datetime.combine(date.today(), datetime.min.time())
++        overdue = Todo(
++            list_id=todo_list.id,
++            title="Return bottles",
++            note="Behind the door",
++            priority="high",
++            due_date=today - timedelta(days=2),
++            position=0,
++        )
++        due_today = Todo(
++            list_id=todo_list.id, title="Bake bread", priority="medium", due_date=today, position=1
++        )
++        done = Todo(list_id=todo_list.id, title="Buy flour", is_completed=True, position=2)
++        db_session.add_all([overdue, due_today, done])
++        db_session.commit()
++        _share(db_session, todo_list, bob)
++
++        # The owner changes the shared list through the app.
++        login_as(client, demo)
++        client.put(f"/api/lists/{todo_list.id}", data={"name": "Food", "color": "#aa00ff"})
++        client.post("/api/todos", data={"list_id": todo_list.id, "title": "Milk"})
++        milk = db_session.query(Todo).filter(Todo.title == "Milk").one()
++        return todo_list, overdue, due_today, done, milk
++
++    def _bob_responses(self, client, bob, food):
++        todo_list, *_, milk = food
++        login_as(client, bob)
++        return {
++            "fragment": client.get(f"/api/lists/{todo_list.id}"),
++            "page": client.get(f"/app/lists/{todo_list.id}"),
++            "search": client.get(f"/api/todos/search?list_id={todo_list.id}&q=mil"),
++            "single todo": client.get(f"/api/todos/{milk.id}"),
++        }
++
++    @pytest.mark.parametrize("view", ["fragment", "page"])
++    def test_the_recipient_sees_the_owners_current_list_in_the_owners_order(
++        self, client, bob, food, view
++    ):
++        _, overdue, due_today, done, milk = food
++        response = self._bob_responses(client, bob, food)[view]
++        html = response.text
++
++        assert response.status_code == 200
++        assert "<h2>Food</h2>" in html
++        assert "background-color: #aa00ff" in html
++        titles = ["Return bottles", "Bake bread", "Buy flour", "Milk"]
++        positions = [html.index(f'<span class="todo-title">{t}</span>') for t in titles]
++        assert positions == sorted(positions)
++        assert "Behind the door" in html
++        assert date.today().strftime("%b %d, %Y") in html
++        assert "High" in html and "Medium" in html
++        assert "overdue" in _todo_classes(html, overdue.id)
++        assert "due-today" in _todo_classes(html, due_today.id)
++        assert "completed" in _todo_classes(html, done.id)
++        assert "completed" not in _todo_classes(html, milk.id)
++
++    def test_the_recipients_search_filters_by_title(self, client, bob, food):
++        html = self._bob_responses(client, bob, food)["search"].text
++        assert '<span class="todo-title">Milk</span>' in html
++        for other in ["Return bottles", "Bake bread", "Buy flour"]:
++            assert other not in html
++
++    def test_the_recipient_gets_a_single_todo_as_a_row(self, client, bob, food):
++        _, *_, milk = food
++        html = self._bob_responses(client, bob, food)["single todo"].text
++        assert f'id="todo-{milk.id}"' in html
++        assert '<span class="todo-title">Milk</span>' in html
++
++    @pytest.mark.parametrize("view", ["fragment", "page", "search", "single todo"])
++    @pytest.mark.parametrize("control,marker", CHANGE_CONTROLS)
++    def test_no_response_to_the_recipient_shows_a_change_control(
++        self, client, bob, food, view, control, marker
++    ):
++        html = self._bob_responses(client, bob, food)[view].text
++        assert marker not in html, f"{view} shows the {control} to a recipient"
++
++    @pytest.mark.parametrize("control,marker", CHANGE_CONTROLS[:7])
++    def test_the_owners_view_of_the_same_list_shows_each_control(
++        self, client, demo, food, control, marker
++    ):
++        # Keeps the absence checks above meaningful; the share form and the
++        # "Shared with" section are checked on the owner's side in TestOwnerShareUI.
++        todo_list, *_ = food
++        html = login_as(client, demo).get(f"/api/lists/{todo_list.id}").text
++        assert marker in html, f"the owner's view lacks the {control}"
++
++
++def _own_lists_form(html):
++    start = html.find('id="sidebar-lists"')
++    return html[start : html.find("</form>", start)]
++
++
++class TestSharedWithMe:
++    """A recipient finds the lists shared with him under "Shared with me"."""
++
++    @pytest.fixture
++    def bobs_sidebar(self, request, db_session, demo, bob, carol):
++        # "Trip" is created and shared before "Groceries" and listed after it, so only
++        # ordering by name puts "Groceries" first.
++        trip = _list(db_session, carol, "Trip", color="#f97316")
++        _share(db_session, trip, bob)
++        groceries = request.getfixturevalue("groceries")
++        _share(db_session, groceries, bob)
++        work = _list(db_session, bob, "Work")
++        return groceries, trip, work
++
++    def test_shared_lists_appear_by_name_with_colour_owner_and_incomplete_count(
++        self, client, bob, bobs_sidebar
++    ):
++        groceries, trip, work = bobs_sidebar
++        response = login_as(client, bob).get("/app")  # follows to bob's first own list
++
++        assert response.url.path == f"/app/lists/{work.id}"
++        own = _own_lists_form(response.text)
++        assert "Work" in own and "Groceries" not in own and "Trip" not in own
++
++        section = _shared_with_me_section(response.text)
++        assert "Shared with me" in section
++        assert section.index("Groceries") < section.index("Trip")
++        assert "background-color: #22c55e" in section
++        assert "background-color: #f97316" in section
++        assert "demo@example.com" in section and "carol@example.com" in section
++        assert f'id="list-{groceries.id}-count">2<' in section
++        assert 'name="list_id"' not in section  # outside the reorder form, no ids to submit
++
++    def test_a_shared_list_opens_from_the_section(self, client, bob, bobs_sidebar):
++        groceries, *_ = bobs_sidebar
++        section = _shared_with_me_section(login_as(client, bob).get("/app").text)
++        assert f'hx-get="/api/lists/{groceries.id}"' in section
++
++    def test_the_list_api_returns_only_the_recipients_own_lists(self, client, bob, bobs_sidebar):
++        response = login_as(client, bob).get("/api/lists")
++        assert response.status_code == 200
++        assert "Work" in response.text
++        assert "Groceries" not in response.text and "Trip" not in response.text
++
++    def test_a_user_nothing_is_shared_with_sees_no_section(self, client, db_session, eve):
++        own = _list(db_session, eve, "Eve list")
++        html = login_as(client, eve).get(f"/app/lists/{own.id}").text
++        assert "Eve list" in html
++        assert "Shared with me" not in html
++
++    def test_a_recipient_with_no_own_lists_sees_the_empty_state_and_the_section(
++        self, client, db_session, groceries, eve
++    ):
++        _share(db_session, groceries, eve)
++        response = login_as(client, eve).get("/app")
++
++        assert response.url.path == "/app"
++        assert "Select a list to get started" in response.text
++        assert "No lists yet" in response.text
++        assert "Groceries" in _shared_with_me_section(response.text)
++
++    def test_reordering_own_lists_leaves_the_section_unchanged(
++        self, client, db_session, bob, bobs_sidebar
++    ):
++        _, _, work = bobs_sidebar
++        home = _list(db_session, bob, "Home", position=1)
++        login_as(client, bob)
++        before = _shared_with_me_section(client.get(f"/app/lists/{work.id}").text)
++
++        response = client.post("/api/lists/reorder", data={"list_id": [home.id, work.id]})
++
++        assert response.status_code == 200
++        after = _shared_with_me_section(client.get(f"/app/lists/{work.id}").text)
++        assert after == before and "Groceries" in after
++
++
++def _shared_with_section(html):
++    start = html.find('id="shared-with"')
++    assert start != -1, "no Shared with section"
++    return html[start : html.find("</section>", start)]
++
++
++class TestShare:
++    """The owner shares a list by email."""
++
++    def test_the_owner_shares_with_two_registered_users(
++        self, client, db_session, groceries, demo, bob, carol
++    ):
++        login_as(client, demo)
++
++        first = client.post(f"/api/lists/{groceries.id}/shares", data={"email": "bob@example.com"})
++        second = client.post(
++            f"/api/lists/{groceries.id}/shares", data={"email": "carol@example.com"}
++        )
++
++        assert first.status_code == second.status_code == 200
++        assert "bob@example.com" in _shared_with_section(first.text)
++        section = _shared_with_section(second.text)
++        assert "bob@example.com" in section and "carol@example.com" in section
++        db_session.expire_all()
++        assert sorted(s.user.email for s in groceries.shares) == [
++            "bob@example.com",
++            "carol@example.com",
++        ]
++
++    @pytest.mark.parametrize(
++        "email,message",
++        [
++            ("nobody@example.com", "No account with that email"),
++            ("demo@example.com", "You already own this list"),
++            ("bob@example.com", "Already shared with bob@example.com"),
++            ("", "Invalid email format"),
++            ("not-an-email", "Invalid email format"),
++            ("Bob@example.com", "No account with that email"),
++        ],
++    )
++    def test_a_share_the_app_cannot_record_is_refused_with_its_message(
++        self, client, db_session, groceries, demo, bob, email, message
++    ):
++        _share(db_session, groceries, bob)
++
++        response = login_as(client, demo).post(
++            f"/api/lists/{groceries.id}/shares", data={"email": email}
++        )
++
++        # 200 so HTMX swaps it: the alert lands in the section, which still lists bob.
++        assert response.status_code == 200
++        section = _shared_with_section(response.text)
++        assert "<sl-alert" in section and message in section
++        assert "bob@example.com" in section.split("</sl-alert>")[-1]
++        assert _share_count(db_session, groceries) == 1
++
++    def test_a_recipients_share_attempt_is_refused_with_403(
++        self, client, db_session, groceries, bob, carol
++    ):
++        _share(db_session, groceries, bob)
++        response = login_as(client, bob).post(
++            f"/api/lists/{groceries.id}/shares", data={"email": "carol@example.com"}
++        )
++        assert response.status_code == 403
++        assert _share_count(db_session, groceries) == 1
++
++    def test_a_strangers_share_attempt_is_answered_as_a_missing_list(
++        self, client, db_session, groceries, eve, carol
++    ):
++        response = login_as(client, eve).post(
++            f"/api/lists/{groceries.id}/shares", data={"email": "carol@example.com"}
++        )
++        assert response.status_code == 404
++        assert _share_count(db_session, groceries) == 0
++
++
++class TestRevoke:
++    """The owner revokes a share; deleting a list ends its shares."""
++
++    @pytest.fixture
++    def shared(self, db_session, groceries, bob, carol):
++        _share(db_session, groceries, bob)
++        _share(db_session, groceries, carol)
++        _list(db_session, bob, "Work")
++        return groceries
++
++    def test_revoke_ends_access_on_the_former_recipients_next_request(
++        self, client, db_session, shared, demo, bob
++    ):
++        todo = shared.todos[0]
++        login_as(client, bob)
++        assert client.get(f"/app/lists/{shared.id}").status_code == 200  # bob has it open
++        bob_session = client.cookies.get("session_id")
++
++        response = login_as(client, demo).delete(f"/api/lists/{shared.id}/shares/{bob.id}")
++
++        assert response.status_code == 200
++        section = _shared_with_section(response.text)
++        assert "carol@example.com" in section and "bob@example.com" not in section
++
++        client.cookies.set("session_id", bob_session)
++        assert "Groceries" not in _shared_with_me_section(client.get("/app").text)
++        assert client.get(f"/api/lists/{shared.id}").status_code == 404
++        assert client.get(f"/api/todos/{todo.id}").status_code == 404
++        assert client.get(f"/api/todos/search?list_id={shared.id}&q=").status_code == 404
++        page = client.get(f"/app/lists/{shared.id}", follow_redirects=False)
++        assert (page.status_code, page.headers["location"]) == (302, "/app")
++
++    def test_revoking_a_share_already_gone_re_renders_the_section(
++        self, client, db_session, shared, demo, bob
++    ):
++        login_as(client, demo)
++        client.delete(f"/api/lists/{shared.id}/shares/{bob.id}")
++
++        again = client.delete(f"/api/lists/{shared.id}/shares/{bob.id}")  # a second tab
++
++        assert again.status_code == 200
++        section = _shared_with_section(again.text)
++        assert "carol@example.com" in section and "<sl-alert" not in section
++
++    def test_a_deleted_shared_list_disappears_for_its_former_recipient(
++        self, client, db_session, shared, demo, bob
++    ):
++        login_as(client, demo).delete(f"/api/lists/{shared.id}")
++
++        assert db_session.query(ListShare).count() == 0
++        assert "Groceries" not in login_as(client, bob).get("/app").text
++
++    def test_a_recipients_revoke_attempt_is_refused_with_403(
++        self, client, db_session, shared, bob, carol
++    ):
++        response = login_as(client, bob).delete(f"/api/lists/{shared.id}/shares/{carol.id}")
++        assert response.status_code == 403
++        assert _share_count(db_session, shared) == 2
++
++    def test_revoking_on_one_list_leaves_the_recipients_shares_on_other_lists(
++        self, client, db_session, shared, eve, bob
++    ):
++        own = _list(db_session, eve, "Eve's")
++
++        response = login_as(client, eve).delete(f"/api/lists/{own.id}/shares/{bob.id}")
++
++        assert response.status_code == 200
++        assert _share_count(db_session, shared) == 2
++
++    def test_a_strangers_revoke_attempt_is_answered_as_a_missing_list(
++        self, client, db_session, shared, eve, carol
++    ):
++        response = login_as(client, eve).delete(f"/api/lists/{shared.id}/shares/{carol.id}")
++        assert response.status_code == 404
++        assert _share_count(db_session, shared) == 2
++
++
++class TestOwnerShareUI:
++    """The owner's list view has a Share dialog and a "Shared with" section."""
++
++    def test_the_owners_list_page_holds_the_share_form(self, client, groceries, demo):
++        html = login_as(client, demo).get(f"/app/lists/{groceries.id}").text
++
++        form_start = html.index('id="share-form"')
++        form = html[html.rindex("<form", 0, form_start) : html.index("</form>", form_start)]
++        assert f'hx-post="/api/lists/{groceries.id}/shares"' in form
++        assert 'hx-target="#shared-with"' in form
++        assert 'name="email"' in form
++        assert 'id="share-dialog"' in html
++        assert "share-list-btn" in html  # the control that opens the dialog
++
++    def test_each_recipient_is_listed_with_a_revoke_control(
++        self, client, db_session, groceries, demo, bob, carol
++    ):
++        _share(db_session, groceries, bob)
++        _share(db_session, groceries, carol)
++
++        section = _shared_with_section(
++            login_as(client, demo).get(f"/app/lists/{groceries.id}").text
++        )
++
++        for recipient in (bob, carol):
++            assert recipient.email in section
++            assert f'hx-delete="/api/lists/{groceries.id}/shares/{recipient.id}"' in section
++        assert section.count("revoke-share-btn") == 2
++
++    def test_a_list_shared_with_no_one_lists_no_email(self, client, groceries, demo):
++        html = login_as(client, demo).get(f"/api/lists/{groceries.id}").text
++        section = _shared_with_section(html)
++        assert "@" not in section
++        assert "revoke-share-btn" not in section
++
++
++def test_list_page_renders_fast_with_shared_lists(client, db_session, demo, bob):
++    """/app/lists/{id} renders under 300 ms with 20 own and 20 shared lists."""
++    own = [_list(db_session, bob, f"Own {i:02d}", position=i) for i in range(20)]
++    for i in range(20):
++        shared = _list(db_session, demo, f"Shared {i:02d}", position=i)
++        db_session.add_all(
++            [Todo(list_id=shared.id, title=f"Item {j}", position=j) for j in range(5)]
++        )
++        db_session.add(ListShare(list_id=shared.id, user_id=bob.id))
++    db_session.commit()
++    login_as(client, bob)
++    client.get(f"/app/lists/{own[0].id}")  # warm the template cache
++    db_session.expire_all()  # a real request starts with a fresh session
++
++    started = time.perf_counter()
++    response = client.get(f"/app/lists/{own[0].id}")
++    elapsed_ms = (time.perf_counter() - started) * 1000
++
++    assert response.status_code == 200
++    assert response.text.count("shared-list-item") == 20
++    assert elapsed_ms < 300, f"rendered in {elapsed_ms:.0f} ms"
+diff --git a/todo-app/tests/test_todos.py b/todo-app/tests/test_todos.py
+index 4cc4911..73fb43b 100644
+--- a/todo-app/tests/test_todos.py
++++ b/todo-app/tests/test_todos.py
+@@ -217,9 +217,9 @@ class TestTodoAccess:
+         session_id = create_session(other_user.id)
+         client.cookies.set("session_id", session_id)
+ 
+-        # Try to access the todo
++        # Try to access the todo: a stranger is answered as for a missing list (ADR-002)
+         response = client.get(f"/api/todos/{test_todo.id}")
+-        assert response.status_code == 403
++        assert response.status_code == 404
+ 
+     def test_cannot_modify_other_users_todo(self, client, test_todo, db_session):
+         """Test users cannot modify other users' todos."""
+@@ -240,4 +240,6 @@ class TestTodoAccess:
+             f"/api/todos/{test_todo.id}",
+             data={"title": "Hacked!"},
+         )
+-        assert response.status_code == 403
++        assert response.status_code == 404
++        db_session.refresh(test_todo)
++        assert test_todo.title == "Test Todo"

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "2",
+  "prd": "docs/specs/let-people-share-their-lists/prd.md",
+  "overview": {
+    "summary": "Phase 1 of shared lists: an owner shares a list read-only with registered users, recipients read it under Shared with me, the server refuses their changes, and the owner revokes."
+  },
+  "sharedDecisions": [
+    {
+      "title": "One access function decides owner, viewer or none for a single list",
+      "description": "Story S01 builds the access function ADR-001 decides (required level owner or viewer, no default; returns the list and the access level held; refusals per ADR-002 through one custom exception an HTML handler renders). Stories S02 and S03 route every single-list request they touch through it and never write their own ownership filter or set a refusal status themselves.",
+      "stories": [
+        "S01",
+        "S02",
+        "S03"
+      ]
+    }
+  ],
+  "bindingConstraints": [
+    {
+      "featureId": "FR3",
+      "anchor": "docs/specs/let-people-share-their-lists/prd.md#fr3-read-only-access-for-recipients"
+    },
+    {
+      "featureId": "NFR-Security",
+      "anchor": "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S01",
+      "name": "Share a list and read it as its recipient",
+      "dependsOn": [],
+      "status": "pending",
+      "fis": "s01-share-a-list-and-read-it-as-its-recipient.md",
+      "completedTaskIds": [],
+      "scope": "Walking skeleton of the share-then-read flow: the thinnest end-to-end path in which an owner shares one list with a registered user by email, sees that email under Shared with, and the recipient finds the list under Shared with me and opens it read-only. Owns the share record, the access function (see sharedDecisions) and its use on the share action and the single-list reads that path needs; only the owner may share. Also owns what keeps the recipient view safe: a shared list's text shows as literal text, and list colours are validated on every write.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr1-share-a-list-with-a-registered-user",
+        "docs/specs/let-people-share-their-lists/prd.md#fr2-lists-shared-with-me",
+        "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements",
+        "docs/specs/let-people-share-their-lists/prd.md#edge-cases"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-shared-list-access-model.md",
+        "docs/adrs/ADR-002-recipient-refusal-status-codes.md",
+        "docs/requirements-discovered.md"
+      ],
+      "sequencing": "First: every other story consumes its share record and access function."
+    },
+    {
+      "id": "S02",
+      "name": "Refuse every recipient change on the server",
+      "dependsOn": [
+        "S01"
+      ],
+      "status": "pending",
+      "fis": "s02-refuse-every-recipient-change-on-the-server.md",
+      "completedTaskIds": [],
+      "scope": "Thickens the walking skeleton on the recipient's side: every existing list and todo route on a single list (item and list changes, single-item read, search, list reorder) goes through story S01's access function, so a recipient reads and searches but every change is refused with data unchanged, a stranger gets a missing list on list and todo routes alike, and the owner's access is unchanged. A list reorder carrying a shared list's id is refused like any recipient change (answered in planning). Owns the route by access-level test matrix for those routes.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr3-read-only-access-for-recipients",
+        "docs/specs/let-people-share-their-lists/prd.md#fr2-lists-shared-with-me",
+        "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-shared-list-access-model.md",
+        "docs/adrs/ADR-002-recipient-refusal-status-codes.md",
+        "docs/requirements-discovered.md"
+      ],
+      "sequencing": "After story S01; independent of story S03."
+    },
+    {
+      "id": "S03",
+      "name": "Refuse bad shares and revoke access",
+      "dependsOn": [
+        "S01"
+      ],
+      "status": "pending",
+      "fis": "s03-refuse-bad-shares-and-revoke-access.md",
+      "completedTaskIds": [],
+      "scope": "Thickens the walking skeleton on the owner's side: sharing with an unknown email, the owner's own email, an already shared user or an invalid email is refused with the PRD's messages and records nothing, and the Shared with section gets a revoke per recipient that ends that recipient's access on their next request, without error when the share is already gone. Deleting a shared list removes its shares. Owns the revoke action and its refusals for strangers and recipients.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr1-share-a-list-with-a-registered-user",
+        "docs/specs/let-people-share-their-lists/prd.md#fr4-see-and-revoke-shares",
+        "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements",
+        "docs/specs/let-people-share-their-lists/prd.md#edge-cases"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-shared-list-access-model.md",
+        "docs/adrs/ADR-002-recipient-refusal-status-codes.md"
+      ],
+      "sequencing": "After story S01; independent of story S02."
+    }
+  ]
+}

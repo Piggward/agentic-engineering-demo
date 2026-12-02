@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "2",
+  "prd": "docs/specs/let-people-share-their-lists/prd.md",
+  "overview": {
+    "summary": "An owner shares a list view-only with another registered user, the recipient reads it under \"Shared with me\", and the owner revokes the share."
+  },
+  "stories": [
+    {
+      "id": "S01",
+      "name": "View-only list sharing",
+      "dependsOn": [],
+      "status": "pending",
+      "fis": "s01-view-only-list-sharing.md",
+      "completedTaskIds": [],
+      "scope": "Share a list view-only with a registered user, and revoke: the share table and one access function (ADR-001), recipients' read-only view and \"Shared with me\" section, server-side refusal of every recipient change (ADR-002), and the owner's share form, \"Shared with\" section and revoke.",
+      "sourceRefs": [
+        "docs/specs/let-people-share-their-lists/prd.md#fr1-share-a-list-with-a-registered-user",
+        "docs/specs/let-people-share-their-lists/prd.md#fr2-lists-shared-with-me",
+        "docs/specs/let-people-share-their-lists/prd.md#fr3-read-only-access-for-recipients",
+        "docs/specs/let-people-share-their-lists/prd.md#fr4-see-and-revoke-shares",
+        "docs/specs/let-people-share-their-lists/prd.md#non-functional-requirements",
+        "docs/specs/let-people-share-their-lists/prd.md#edge-cases",
+        "docs/adrs/ADR-001-shared-list-access-model.md",
+        "docs/adrs/ADR-002-recipient-refusal-status-codes.md"
+      ]
+    }
+  ]
+}

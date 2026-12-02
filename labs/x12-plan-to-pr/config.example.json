@@ -1,0 +1,13 @@
+{
+  "repository": "<owner>/<course-case-repo>",
+  "base": "main",
+  "branch_prefix": "feat/",
+  "plugin_dir": "/opt/andthen",
+  "settings": "/opt/x12-control/labs/x12-plan-to-pr/settings.example.json",
+  "state_dir": "/x12-state",
+  "max_fix_rounds": 3,
+  "stage_budget_usd": 10,
+  "checks": [
+    ["uv", "run", "--directory", "todo-app", "pytest", "-q"]
+  ]
+}
