@@ -246,6 +246,7 @@ FR1–FR6 as one release: share, use, keep the Owner in control, find shared lis
 ## Open Questions
 
 - Should the demo seed include a second User with a shared list, so the feature is visible right after startup?
+  ASSUMPTION: the demo seed stays unchanged; sharing is demoed by registering a second User – a request to show sharing right after startup would add a seeded second User and share to `seed_demo_data`.
 
 
 ## Decisions Log

@@ -31,6 +31,7 @@ Create a missing document and its entry here from `project-document-templates.md
 - **Discovered Requirements** – `docs/requirements-discovered.md`: current behavior reverse-engineered from the code, not yet validated. Read before changing existing behavior or writing a PRD or FIS that touches it.
 - **Key Dev Commands** – `docs/KEY_DEVELOPMENT_COMMANDS.md`. Read before running verification; update when a command changes.
 - **Ubiquitous Language** – `docs/UBIQUITOUS_LANGUAGE.md`: canonical terms and the synonyms to avoid. Read before naming, renaming, or describing domain concepts; add a row when a term settles.
+- **Learnings** – `docs/LEARNINGS.md`. Read at task start; add a bullet when bitten by a non-obvious failure.
 - **Agent Temp** – `.agent_temp/`: scratch workspace for reviews, research, and QA; never ship from it.
 
 
