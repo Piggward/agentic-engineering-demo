@@ -114,7 +114,8 @@ body {
     flex-shrink: 0;
 }
 
-.sidebar-header h2 {
+.sidebar-header h2,
+.shared-lists-header h2 {
     font-size: 16px;
     font-weight: 600;
     margin: 0;
@@ -339,12 +340,6 @@ body {
 .shared-lists-header {
     padding: 8px 4px;
     border-top: 1px solid var(--color-border);
-}
-
-.shared-lists-header h2 {
-    font-size: 16px;
-    font-weight: 600;
-    margin: 0;
 }
 
 /* Shared entries have no actions, so the count stays on hover */
