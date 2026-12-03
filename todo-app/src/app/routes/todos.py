@@ -264,6 +264,7 @@ async def toggle_todo(
     # Toggle completion
     todo.is_completed = not todo.is_completed
     todo.completed_at = datetime.now(timezone.utc) if todo.is_completed else None
+    todo.completed_by_id = user_id if todo.is_completed else None
     db.commit()
     db.refresh(todo)
 

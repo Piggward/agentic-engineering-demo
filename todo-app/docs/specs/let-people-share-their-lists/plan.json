@@ -146,9 +146,18 @@
       "dependsOn": [
         "S01"
       ],
-      "status": "pending",
+      "status": "done",
       "fis": "s04-record-who-completed-a-task.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04"
+      ],
+      "verified": {
+        "at": "2026-12-03T09:33Z",
+        "summary": "uv run pytest -q -> exit=0, 141 passed in 3.08s"
+      },
       "scope": "Completing a task stores the completing User beside completed_at and un-completing clears both; nothing shows it in the UI. Existing databases gain the completer column at startup without losing rows (ADR-003), and tasks completed before the release keep an empty completer, so the PRD's success-metric query can count completions by Recipients.",
       "sourceRefs": [
         "docs/specs/let-people-share-their-lists/prd.md#fr6-record-who-completed-a-task",

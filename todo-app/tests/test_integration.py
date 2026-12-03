@@ -1,8 +1,10 @@
 """Integration tests for full user journeys."""
 
 import re
+from datetime import datetime, timezone
 
 import pytest
+from sqlalchemy import func
 
 from app.database import ListShare, Todo, TodoList, User
 
@@ -382,3 +384,38 @@ class TestUserJourneys:
 
         self._assert_share_ended(client, sessions, groceries)
         assert self._owner_marker(client, sessions, groceries) == (False, False)
+
+    def test_metric_counts_recipient_completions(
+        self, client, test_user, partner, shared_list, db_session
+    ):
+        """Test the PRD success-metric query splits Owner from Recipient completions."""
+        from app.core.deps import create_session
+
+        owner_task, partner_task = (
+            Todo(list_id=shared_list.id, title=title, position=i)
+            for i, title in enumerate(["Owner task", "Partner task"])
+        )
+        pre_release = Todo(
+            list_id=shared_list.id,
+            title="Pre-release task",
+            position=2,
+            is_completed=True,
+            completed_at=datetime(2026, 11, 1, tzinfo=timezone.utc),
+        )
+        db_session.add_all([owner_task, partner_task, pre_release])
+        db_session.commit()
+
+        for user, task in [(test_user, owner_task), (partner, partner_task)]:
+            client.cookies.set("session_id", create_session(user.id))
+            assert client.patch(f"/api/todos/{task.id}/toggle").status_code == 200
+
+        # PRD Success Metrics, "How observed"
+        by_owner = (Todo.completed_by_id == TodoList.user_id).label("by_owner")
+        counts = dict(
+            db_session.query(by_owner, func.count(Todo.id))
+            .join(TodoList, Todo.list_id == TodoList.id)
+            .filter(Todo.is_completed.is_(True), Todo.completed_by_id.isnot(None))
+            .group_by(by_owner)
+            .all()
+        )
+        assert counts == {True: 1, False: 1}

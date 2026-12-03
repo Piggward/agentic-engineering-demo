@@ -241,3 +241,70 @@ class TestTodoAccess:
             data={"title": "Hacked!"},
         )
         assert response.status_code == 403
+
+
+class TestTodoCompleter:
+    """Tests for recording who completed a todo."""
+
+    def test_owner_completion_records_owner(
+        self, authenticated_client, test_user, test_todo, db_session
+    ):
+        """Test the Owner's completion stores the Owner and un-completing clears it."""
+        response = authenticated_client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        db_session.refresh(test_todo)
+        assert test_todo.completed_by_id == test_user.id
+        assert test_todo.completed_at is not None
+
+        response = authenticated_client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        db_session.refresh(test_todo)
+        assert test_todo.completed_by_id is None
+        assert test_todo.completed_at is None
+
+    def test_recipient_completion_records_recipient(
+        self, client, test_user, partner, shared_list, test_todo, db_session
+    ):
+        """Test a Recipient's completion stores the Recipient and renders as the Owner's does."""
+        from app.core.deps import create_session
+
+        client.cookies.set("session_id", create_session(partner.id))
+        response = client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        db_session.refresh(test_todo)
+        assert test_todo.completed_by_id == partner.id
+        assert test_todo.completed_at is not None
+        partner_body = response.text
+
+        # Reset, then the Owner makes the same toggle
+        test_todo.is_completed = False
+        test_todo.completed_at = None
+        test_todo.completed_by_id = None
+        db_session.commit()
+        client.cookies.set("session_id", create_session(test_user.id))
+        response = client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        assert f'id="todo-{test_todo.id}"' in partner_body
+        assert partner_body == response.text
+
+    def test_uncomplete_clears_other_users_completion(
+        self, client, test_user, partner, shared_list, test_todo, db_session
+    ):
+        """Test the Owner un-completing a Recipient's completion clears it, then records the Owner."""
+        from app.core.deps import create_session
+
+        client.cookies.set("session_id", create_session(partner.id))
+        assert client.patch(f"/api/todos/{test_todo.id}/toggle").status_code == 200
+
+        client.cookies.set("session_id", create_session(test_user.id))
+        response = client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        db_session.refresh(test_todo)
+        assert test_todo.completed_by_id is None
+        assert test_todo.completed_at is None
+
+        response = client.patch(f"/api/todos/{test_todo.id}/toggle")
+        assert response.status_code == 200
+        db_session.refresh(test_todo)
+        assert test_todo.completed_by_id == test_user.id
+        assert test_todo.completed_at is not None

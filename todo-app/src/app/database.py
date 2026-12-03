@@ -15,6 +15,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -101,6 +103,7 @@ class Todo(Base):
     note = Column(Text, nullable=True)
     is_completed = Column(Boolean, default=False)
     completed_at = Column(DateTime, nullable=True)
+    completed_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
     due_date = Column(DateTime, nullable=True)
     priority = Column(String(10))  # low, medium, high
     position = Column(Integer, default=0)
@@ -113,8 +116,19 @@ class Todo(Base):
 
 
 def init_db() -> None:
-    """Create all database tables."""
+    """Create all database tables and add columns missing from existing ones."""
     Base.metadata.create_all(bind=engine)
+
+    # create_all never adds columns to an existing table (ADR-003)
+    todo_columns = {c["name"] for c in inspect(engine).get_columns("todos")}
+    if "completed_by_id" not in todo_columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE todos ADD COLUMN completed_by_id VARCHAR(36) "
+                    "REFERENCES users(id)"
+                )
+            )
 
 
 def get_db():
