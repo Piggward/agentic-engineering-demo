@@ -391,10 +391,8 @@ class TestUserJourneys:
         """Test the PRD success-metric query splits Owner from Recipient completions."""
         from app.core.deps import create_session
 
-        owner_task, partner_task = (
-            Todo(list_id=shared_list.id, title=title, position=i)
-            for i, title in enumerate(["Owner task", "Partner task"])
-        )
+        owner_task = Todo(list_id=shared_list.id, title="Owner task", position=0)
+        partner_task = Todo(list_id=shared_list.id, title="Partner task", position=1)
         pre_release = Todo(
             list_id=shared_list.id,
             title="Pre-release task",
