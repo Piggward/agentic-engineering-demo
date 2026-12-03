@@ -34,6 +34,11 @@
                             onclick="confirmDeleteList('{{ current_list.id }}', '{{ current_list.name | e }}')">
             </sl-icon-button>
         </div>
+        {% else %}
+        <div class="list-header-actions">
+            <sl-button size="small"
+                       class="leave-list-header-btn">Leave</sl-button>
+        </div>
         {% endif %}
     </div>
 

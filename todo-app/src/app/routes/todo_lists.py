@@ -268,6 +268,64 @@ async def share_list(
     )
 
 
+@router.delete("/{list_id}/shares/{recipient_id}", response_class=HTMLResponse)
+async def remove_recipient(
+    request: Request,
+    list_id: str,
+    recipient_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    db: Session = Depends(get_db),
+):
+    """Remove a Recipient's share of the Owner's list."""
+    list_obj = get_accessible_list(db, list_id, user_id)
+    if not list_obj:
+        return Response(status_code=404)
+
+    if list_obj.user_id != user_id:
+        return Response(status_code=403)
+
+    share = (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == recipient_id)
+        .first()
+    )
+    if not share:
+        return Response(status_code=404)
+
+    db.delete(share)
+    db.commit()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/share_recipients.html",
+        context={"list": list_obj, "error": None},
+    )
+
+
+@router.delete("/{list_id}/shares")
+async def leave_list(
+    list_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    db: Session = Depends(get_db),
+):
+    """Leave a list shared with the user."""
+    # No share covers the Owner and strangers alike
+    share = (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == user_id)
+        .first()
+    )
+    if not share:
+        return Response(status_code=404)
+
+    db.delete(share)
+    db.commit()
+
+    response = Response(status_code=200)
+    response.headers["HX-Redirect"] = "/app"
+    return response
+
+
 @router.post("/reorder", response_class=HTMLResponse)
 async def reorder_lists(
     request: Request,

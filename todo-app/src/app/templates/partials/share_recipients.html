@@ -7,7 +7,14 @@
     {% if shares %}
     <ul class="share-recipients-list">
         {% for share in shares %}
-        <li class="share-recipient">{{ share.user.email }}</li>
+        <li class="share-recipient">
+            <span class="share-recipient-email">{{ share.user.email }}</span>
+            <sl-button size="small"
+                       class="remove-recipient-btn"
+                       hx-delete="/api/lists/{{ list.id }}/shares/{{ share.user_id }}"
+                       hx-target="#share-recipients"
+                       hx-swap="outerHTML">Remove</sl-button>
+        </li>
         {% endfor %}
     </ul>
     {% else %}

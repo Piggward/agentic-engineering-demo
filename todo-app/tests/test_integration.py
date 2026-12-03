@@ -299,3 +299,86 @@ class TestUserJourneys:
         client.cookies.set("session_id", sessions["test@example.com"])
         response = client.get(f"/app/lists/{groceries.id}")
         assert "shared-marker" in response.text
+
+    def _share_groceries_and_add_milk(self, client, db_session, recipients):
+        """Log the Owner and each Recipient in, share Groceries with them, and have the first add Milk."""
+        users = [("test@example.com", "testpass123"), *recipients]
+        sessions = {}
+        for email, password in users:
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        client.cookies.set("session_id", sessions["test@example.com"])
+        client.post("/api/lists", data={"name": "Groceries"})
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        for email, _ in recipients:
+            response = client.post(f"/api/lists/{groceries.id}/shares", data={"email": email})
+            assert response.status_code == 200
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Milk"})
+        assert response.status_code == 200
+        return groceries, sessions
+
+    def _owner_marker(self, client, sessions, groceries):
+        """Return whether the Owner's next list page shows the marker in the sidebar and the header."""
+        client.cookies.set("session_id", sessions["test@example.com"])
+        text = client.get(f"/app/lists/{groceries.id}").text
+        sidebar = text.split('id="sidebar-lists"', 1)[1].split("</form>", 1)[0]
+        header = text.split('class="list-header"', 1)[1].split('class="search-bar"', 1)[0]
+        return "shared-marker" in sidebar, "shared-marker" in header
+
+    def _assert_share_ended(self, client, sessions, groceries):
+        """Assert Milk stays for the Owner and the former Recipient has lost Groceries."""
+        client.cookies.set("session_id", sessions["test@example.com"])
+        assert b"Milk" in client.get(f"/app/lists/{groceries.id}").content
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        text = client.get("/app").text
+        section = text.split('id="shared-lists"', 1)[1].split("</aside>", 1)[0]
+        assert "Groceries" not in section
+        response = client.get(f"/app/lists/{groceries.id}", follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == "/app"
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Eggs"})
+        assert response.status_code == 404
+
+    def test_share_ends_by_remove_keeps_tasks(self, client, db_session, test_user, partner):
+        """Test the Owner removing Recipients keeps Milk, ends access, and clears the marker with the last."""
+        db_session.add(User(email="third@example.com", password="thirdpass"))
+        db_session.commit()
+        third = db_session.query(User).filter(User.email == "third@example.com").one()
+        groceries, sessions = self._share_groceries_and_add_milk(
+            client, db_session, [("partner@example.com", "partnerpass"), ("third@example.com", "thirdpass")]
+        )
+
+        # Owner removes the partner; the third User keeps the marker on
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares/{partner.id}")
+        assert response.status_code == 200
+        assert self._owner_marker(client, sessions, groceries) == (True, True)
+        self._assert_share_ended(client, sessions, groceries)
+
+        # Owner removes the last Recipient; the marker clears
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares/{third.id}")
+        assert response.status_code == 200
+        assert self._owner_marker(client, sessions, groceries) == (False, False)
+        assert db_session.query(Todo).filter(Todo.list_id == groceries.id).count() == 1
+
+    def test_share_ends_by_leave_keeps_tasks(self, client, db_session, test_user, partner):
+        """Test the partner leaving keeps Milk, ends their access, and clears the Owner's marker."""
+        groceries, sessions = self._share_groceries_and_add_milk(
+            client, db_session, [("partner@example.com", "partnerpass")]
+        )
+        assert self._owner_marker(client, sessions, groceries) == (True, True)
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares")
+        assert response.status_code == 200
+        assert response.headers["HX-Redirect"] == "/app"
+
+        self._assert_share_ended(client, sessions, groceries)
+        assert self._owner_marker(client, sessions, groceries) == (False, False)

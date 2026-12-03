@@ -127,11 +127,18 @@ function openEditTodoDialog(id, title, note, dueDate, priority) {
 // Delete confirmations
 let pendingDelete = null;
 
+// The shared confirm dialog's labels are fixed in app.html, so each confirm sets its own
+function setConfirmLabels(title, button) {
+    document.getElementById('delete-confirm-dialog').label = title;
+    document.getElementById('delete-confirm-btn').textContent = button;
+}
+
 function confirmDeleteList(id, name) {
     const dialog = document.getElementById('delete-confirm-dialog');
     const message = document.getElementById('delete-confirm-message');
 
     message.textContent = `Are you sure you want to delete "${name}"? All todos in this list will also be deleted.`;
+    setConfirmLabels('Confirm Delete', 'Delete');
 
     pendingDelete = {
         type: 'list',
@@ -146,9 +153,25 @@ function confirmDeleteTodo(id, title) {
     const message = document.getElementById('delete-confirm-message');
 
     message.textContent = `Are you sure you want to delete "${title}"?`;
+    setConfirmLabels('Confirm Delete', 'Delete');
 
     pendingDelete = {
         type: 'todo',
+        id: id
+    };
+
+    dialog.show();
+}
+
+function confirmLeaveList(id, name) {
+    const dialog = document.getElementById('delete-confirm-dialog');
+    const message = document.getElementById('delete-confirm-message');
+
+    message.textContent = `Are you sure you want to leave "${name}"? You will no longer see its todos.`;
+    setConfirmLabels('Confirm Leave', 'Leave');
+
+    pendingDelete = {
+        type: 'leave',
         id: id
     };
 
@@ -162,6 +185,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (confirmBtn) {
         confirmBtn.addEventListener('click', () => {
             if (!pendingDelete) return;
+
+            if (pendingDelete.type === 'leave') {
+                // The response's HX-Redirect takes the Recipient to /app
+                htmx.ajax('DELETE', `/api/lists/${pendingDelete.id}/shares`, {
+                    target: '#main-content',
+                    swap: 'none'
+                });
+                document.getElementById('delete-confirm-dialog').hide();
+                pendingDelete = null;
+                return;
+            }
 
             const url = pendingDelete.type === 'list'
                 ? `/api/lists/${pendingDelete.id}`
@@ -259,6 +293,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const listContent = document.getElementById('list-content');
             if (listContent) {
                 confirmDeleteList(
+                    listContent.dataset.listId,
+                    listContent.dataset.listName
+                );
+            }
+        });
+
+        // List leave button (header)
+        handleIconButtonClick('.leave-list-header-btn', function(e) {
+            e.stopPropagation();
+            const listContent = document.getElementById('list-content');
+            if (listContent) {
+                confirmLeaveList(
                     listContent.dataset.listId,
                     listContent.dataset.listName
                 );

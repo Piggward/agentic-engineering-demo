@@ -116,9 +116,19 @@
         "S01",
         "S02"
       ],
-      "status": "pending",
       "fis": "s03-end-a-share.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04",
+        "TI05"
+      ],
+      "verified": {
+        "at": "2026-12-03T09:28Z",
+        "summary": "uv run pytest -q -> exit=0, 136 passed in 2.86s"
+      },
+      "status": "done",
       "scope": "Either side ends a share: the Owner removes a Recipient from the Share dialog, and a Recipient leaves a shared list from its header after a confirm, landing on /app. The Recipient's tasks stay in the list, a missing share answers 404, and a Recipient cannot remove others.",
       "sourceRefs": [
         "docs/specs/let-people-share-their-lists/prd.md#fr5-end-a-share"

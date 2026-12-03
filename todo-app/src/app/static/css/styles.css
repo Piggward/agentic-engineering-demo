@@ -375,6 +375,13 @@ body {
     gap: 4px;
 }
 
+.share-recipient {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .share-recipients-empty {
     color: var(--color-text-muted);
 }

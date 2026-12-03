@@ -795,3 +795,163 @@ class TestSidebarQueryCount:
         _share(db_session, _make_list(db_session, third, "Attic", 1), partner)
         after = [self._statements(client, db_session, url) for url in urls]
         assert all(a - b <= 1 for a, b in zip(after, before)), (before, after)
+
+
+def _shared_user_ids(db_session, todo_list):
+    """Return the ids of the users the list is shared with."""
+    db_session.expire_all()
+    return {
+        share.user_id
+        for share in db_session.query(ListShare).filter(ListShare.list_id == todo_list.id)
+    }
+
+
+def _recipients(text):
+    """Return the Share dialog's Recipient list markup, which the form's placeholder email precedes."""
+    return text.split('id="share-recipients"', 1)[1].split("</sl-dialog>", 1)[0]
+
+
+@pytest.fixture
+def two_recipients(db_session, shared_list, partner, third):
+    """Share the test list with the partner and the third user."""
+    _share(db_session, shared_list, third)
+    return shared_list
+
+
+class TestRemoveRecipient:
+    """Tests for the Owner removing a Recipient."""
+
+    def test_owner_removes_recipient(
+        self, authenticated_client, db_session, two_recipients, partner, third
+    ):
+        """Test the Owner's remove deletes only that share and returns the updated Recipients."""
+        response = authenticated_client.delete(
+            f"/api/lists/{two_recipients.id}/shares/{partner.id}"
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/html")
+        assert b'id="share-recipients"' in response.content
+        assert b"third@example.com" in response.content
+        assert b"partner@example.com" not in response.content
+        assert _shared_user_ids(db_session, two_recipients) == {third.id}
+
+    def test_recipient_remove_forbidden(self, client, db_session, two_recipients, partner, third):
+        """Test a Recipient's remove of another Recipient or of themself answers 403."""
+        _act_as(client, partner)
+        for user in (third, partner):
+            response = client.delete(f"/api/lists/{two_recipients.id}/shares/{user.id}")
+            assert response.status_code == 403
+        assert _shared_user_ids(db_session, two_recipients) == {partner.id, third.id}
+
+    def test_stranger_remove_not_found(self, client, db_session, shared_list, partner, stranger):
+        """Test a stranger's remove answers 404 and keeps the share."""
+        _act_as(client, stranger)
+        response = client.delete(f"/api/lists/{shared_list.id}/shares/{partner.id}")
+        assert response.status_code == 404
+        assert _shared_user_ids(db_session, shared_list) == {partner.id}
+
+    def test_remove_unshared_user_not_found(
+        self, authenticated_client, db_session, shared_list, partner, stranger
+    ):
+        """Test removing a registered user with no share answers 404 and changes nothing."""
+        response = authenticated_client.delete(
+            f"/api/lists/{shared_list.id}/shares/{stranger.id}"
+        )
+        assert response.status_code == 404
+        assert _shared_user_ids(db_session, shared_list) == {partner.id}
+
+    def test_remove_own_id_not_found(
+        self, authenticated_client, db_session, shared_list, partner, test_user
+    ):
+        """Test the Owner removing their own id answers 404 and changes nothing."""
+        response = authenticated_client.delete(
+            f"/api/lists/{shared_list.id}/shares/{test_user.id}"
+        )
+        assert response.status_code == 404
+        assert _shared_user_ids(db_session, shared_list) == {partner.id}
+
+    def test_remove_already_removed_not_found(
+        self, authenticated_client, db_session, two_recipients, partner, third
+    ):
+        """Test removing a Recipient a second time answers 404 and keeps the other share."""
+        url = f"/api/lists/{two_recipients.id}/shares/{partner.id}"
+        assert authenticated_client.delete(url).status_code == 200
+        assert authenticated_client.delete(url).status_code == 404
+        assert _shared_user_ids(db_session, two_recipients) == {third.id}
+
+
+class TestShareDialogRemove:
+    """Tests for the Remove control in the Share dialog."""
+
+    def test_remove_control_per_recipient(self, authenticated_client, two_recipients, partner, third):
+        """Test each Recipient row has a Remove control sending its remove, with no inline onclick."""
+        response = authenticated_client.get(f"/app/lists/{two_recipients.id}")
+        assert response.status_code == 200
+        tags = re.findall(rb"<sl-button[^>]*remove-recipient-btn[^>]*>", response.content)
+        assert len(tags) == 2
+        for user in (partner, third):
+            url = f'hx-delete="/api/lists/{two_recipients.id}/shares/{user.id}"'.encode()
+            tag = next(tag for tag in tags if url in tag)
+            assert b'hx-target="#share-recipients"' in tag
+            assert b"onclick" not in tag
+
+
+class TestLeaveList:
+    """Tests for a Recipient leaving a shared list."""
+
+    def test_recipient_leaves(self, client, db_session, two_recipients, partner, third, test_user):
+        """Test Leave deletes only the Recipient's share, redirects to /app, and the Owner's dialog drops them."""
+        _act_as(client, partner)
+        response = client.delete(f"/api/lists/{two_recipients.id}/shares")
+        assert response.status_code == 200
+        assert response.headers["HX-Redirect"] == "/app"
+        assert response.content == b""
+        assert _shared_user_ids(db_session, two_recipients) == {third.id}
+
+        _act_as(client, test_user)
+        recipients = _recipients(client.get(f"/app/lists/{two_recipients.id}").text)
+        assert "third@example.com" in recipients
+        assert "partner@example.com" not in recipients
+
+    def test_owner_leave_not_found(self, authenticated_client, db_session, shared_list, partner):
+        """Test the Owner's Leave answers 404 and keeps the share."""
+        response = authenticated_client.delete(f"/api/lists/{shared_list.id}/shares")
+        assert response.status_code == 404
+        assert _shared_user_ids(db_session, shared_list) == {partner.id}
+
+    def test_leave_twice_not_found(self, client, db_session, two_recipients, partner, third):
+        """Test a second Leave by the same Recipient answers 404 and changes nothing."""
+        _act_as(client, partner)
+        url = f"/api/lists/{two_recipients.id}/shares"
+        assert client.delete(url).status_code == 200
+        assert client.delete(url).status_code == 404
+        assert _shared_user_ids(db_session, two_recipients) == {third.id}
+
+    def test_stranger_leave_not_found(self, client, db_session, shared_list, partner, stranger):
+        """Test a stranger's Leave answers 404 and keeps the partner's share."""
+        _act_as(client, stranger)
+        response = client.delete(f"/api/lists/{shared_list.id}/shares")
+        assert response.status_code == 404
+        assert _shared_user_ids(db_session, shared_list) == {partner.id}
+
+
+class TestLeaveButton:
+    """Tests for the Recipient's Leave button."""
+
+    def _leave_button_tag(self, content):
+        """Return the Leave button's opening tag, or None."""
+        match = re.search(rb"<sl-button[^>]*leave-list-header-btn[^>]*>", content)
+        return match.group(0) if match else None
+
+    def test_recipient_header_has_leave(self, client, shared_list, partner):
+        """Test the Recipient's page and list load show Leave without inline onclick."""
+        _act_as(client, partner)
+        for url in (f"/app/lists/{shared_list.id}", f"/api/lists/{shared_list.id}"):
+            tag = self._leave_button_tag(client.get(url).content)
+            assert tag is not None
+            assert b"onclick" not in tag
+
+    def test_owner_header_has_no_leave(self, authenticated_client, shared_list):
+        """Test the Owner's page and list load have no Leave button."""
+        for url in (f"/app/lists/{shared_list.id}", f"/api/lists/{shared_list.id}"):
+            assert b"leave-list-header-btn" not in authenticated_client.get(url).content
