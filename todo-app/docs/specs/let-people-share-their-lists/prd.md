@@ -1,5 +1,6 @@
 # Product Requirements Document: List Sharing
 
+> **Shipped**: 2026-12-03T10:12Z
 > **Source**: inline:sha256:778a4a37168e
 > **Context**: request "Let people share their lists."; narrows the `docs/PRODUCT.md` Non-Goal "Multi-user sharing of lists" (2026-11-09)
 > **Related Assets**: `docs/PRODUCT.md` (Proportionality, Non-Goals), `docs/requirements-discovered.md` (RULE-D02, RULE-D03, RULE-D04, RULE-D06, RULE-D11 to RULE-D15, RULE-D19), `docs/UBIQUITOUS_LANGUAGE.md` (Owner, Share, Recipient)
