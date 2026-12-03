@@ -12,9 +12,17 @@
                 {% if current_list.description %}
                 <p class="list-header-description">{{ current_list.description }}</p>
                 {% endif %}
+                {% if not is_owner %}
+                <p class="list-header-shared-by">Shared by {{ current_list.user.email }}</p>
+                {% endif %}
             </div>
         </div>
+        {% if is_owner %}
         <div class="list-header-actions">
+            <sl-icon-button name="share"
+                            label="Share list"
+                            class="share-list-header-btn">
+            </sl-icon-button>
             <sl-icon-button name="pencil"
                             label="Edit list"
                             class="edit-list-header-btn"
@@ -26,6 +34,7 @@
                             onclick="confirmDeleteList('{{ current_list.id }}', '{{ current_list.name | e }}')">
             </sl-icon-button>
         </div>
+        {% endif %}
     </div>
 
     <!-- Search -->
@@ -66,4 +75,26 @@
     <div id="todos-list" class="todos-list">
         {% include "partials/todos_list.html" %}
     </div>
+
+    {% if is_owner %}
+    <!-- Share Dialog: stays open after a share so the updated Recipients show -->
+    <sl-dialog label="Share List" id="share-list-dialog">
+        <form id="share-list-form"
+              hx-post="/api/lists/{{ current_list.id }}/shares"
+              hx-target="#share-recipients"
+              hx-swap="outerHTML">
+            <div class="form-group">
+                <label for="share-email">Email</label>
+                <sl-input id="share-email" name="email" type="email"
+                          placeholder="partner@example.com" required></sl-input>
+            </div>
+            <div class="dialog-footer">
+                <sl-button type="submit" variant="primary">Share</sl-button>
+            </div>
+        </form>
+        {% with list = current_list %}
+        {% include "partials/share_recipients.html" %}
+        {% endwith %}
+    </sl-dialog>
+    {% endif %}
 </div>

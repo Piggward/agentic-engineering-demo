@@ -1,0 +1,16 @@
+<div id="share-recipients" class="share-recipients">
+    {% if error %}
+    {% include "partials/error.html" %}
+    {% endif %}
+    <h4 class="share-recipients-title">Shared with</h4>
+    {% set shares = list.shares | sort(attribute="created_at") %}
+    {% if shares %}
+    <ul class="share-recipients-list">
+        {% for share in shares %}
+        <li class="share-recipient">{{ share.user.email }}</li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="share-recipients-empty">Not shared with anyone yet.</p>
+    {% endif %}
+</div>

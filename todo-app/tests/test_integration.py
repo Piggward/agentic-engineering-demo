@@ -1,8 +1,10 @@
 """Integration tests for full user journeys."""
 
+import re
+
 import pytest
 
-from app.database import Todo, TodoList, User
+from app.database import ListShare, Todo, TodoList, User
 
 
 class TestUserJourneys:
@@ -206,3 +208,58 @@ class TestUserJourneys:
         assert "Buy birthday gift" in content
         assert "Call mom" not in content
         assert "Send email" not in content
+
+    def test_owner_shares_list_and_recipient_works_it(self, client, db_session):
+        """Test Owner and Recipient each log in and see the other's change on one shared list."""
+        db_session.add_all([
+            User(email="owner@example.com", password="ownerpass"),
+            User(email="partner@example.com", password="partnerpass"),
+        ])
+        db_session.commit()
+
+        # Each logs in through the login route; keep both sessions
+        sessions = {}
+        credentials = (
+            ("owner@example.com", "ownerpass"),
+            ("partner@example.com", "partnerpass"),
+        )
+        for email, password in credentials:
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            assert "HX-Redirect" in response.headers
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        # Owner creates and shares the list
+        client.cookies.set("session_id", sessions["owner@example.com"])
+        response = client.post("/api/lists", data={"name": "Groceries"})
+        assert response.status_code == 200
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        response = client.post(
+            f"/api/lists/{groceries.id}/shares", data={"email": "partner@example.com"}
+        )
+        assert response.status_code == 200
+        assert b"partner@example.com" in response.content
+        assert db_session.query(ListShare).filter(ListShare.list_id == groceries.id).count() == 1
+
+        # Partner quick-adds Milk
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Milk"})
+        assert response.status_code == 200
+        milk = db_session.query(Todo).filter(Todo.title == "Milk").one()
+
+        # Owner sees Milk and completes it
+        client.cookies.set("session_id", sessions["owner@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert response.status_code == 200
+        assert b"Milk" in response.content
+        response = client.patch(f"/api/todos/{milk.id}/toggle")
+        assert response.status_code == 200
+
+        # Partner reopens the list and sees Milk completed
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert response.status_code == 200
+        assert b"Shared by owner@example.com" in response.content
+        milk_row = re.search(rf'class="todo-item completed[^"]*"\s+id="todo-{milk.id}"', response.text)
+        assert milk_row is not None

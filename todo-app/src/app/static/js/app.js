@@ -264,6 +264,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
         });
+
+        // List share button (header)
+        handleIconButtonClick('.share-list-header-btn', function(e) {
+            e.stopPropagation();
+            const dialog = document.getElementById('share-list-dialog');
+            if (dialog) {
+                dialog.show();
+            }
+        });
     }
 
     // Initialize on page load

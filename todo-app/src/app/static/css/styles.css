@@ -330,6 +330,32 @@ body {
     margin-top: 4px;
 }
 
+.list-header-shared-by {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    margin-top: 4px;
+}
+
+.share-recipients {
+    margin-top: 16px;
+}
+
+.share-recipients-title {
+    font-size: 0.875rem;
+    margin-bottom: 8px;
+}
+
+.share-recipients-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.share-recipients-empty {
+    color: var(--color-text-muted);
+}
+
 .list-header-actions {
     display: flex;
     gap: 4px;
