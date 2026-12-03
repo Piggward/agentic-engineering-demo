@@ -182,7 +182,7 @@ Route by the task, never a model name, because names go stale.
 - Full pages extend `base.html` (`{% block body %}`). Fragments go in `templates/partials/`. A fragment that also updates the sidebar count gets a `_with_oob` / `_oob` variant (`todo_item_with_oob.html`, `todo_deleted_oob.html`).
 
 ### Naming
-- Python uses snake_case. Route handlers are named `verb_resource` (`create_todo`, `toggle_todo`, `reorder_lists`), and page handlers `<name>_page`. Module-private helpers get a `_` prefix (`_verify_list_access`, `_get_list_todo_count` in `routes/todos.py`).
+- Python uses snake_case. Route handlers are named `verb_resource` (`create_todo`, `toggle_todo`, `reorder_lists`), and page handlers `<name>_page`. Module-private helpers get a `_` prefix (`_get_list_todo_count` in `routes/todos.py`).
 - Table names are plural snake_case (`todo_lists`). Primary keys are UUID strings (`String(36)`, `default=generate_uuid`). Timestamps use `utc_now`. Composite indexes are named `ix_<table>_<cols>`.
 - Template files are snake_case and named after the element they render (`todo_list_item.html`). DOM ids are `todo-{id}`, `list-{id}`, `list-{id}-count`, `todos-list`, `main-content`, `sidebar-lists`.
 - CSS classes are kebab-case and block-prefixed (`todo-item`, `todo-meta`, `list-header-actions`). State is a bare modifier (`completed`, `overdue`, `due-today`, `active`, `priority-{low|medium|high}`). Colors come from `:root` custom properties (`--color-*`), and `.sl-theme-dark` overrides them.
@@ -190,7 +190,7 @@ Route by the task, never a model name, because names go stale.
 
 ### Errors and HTMX responses
 - Validation failures return `partials/error.html` (an `sl-alert`) with `context={"error": "<Message>"}` and the default status 200, so HTMX swaps it in. Messages look like `"Title is required"` or `"Name must be 100 characters or less"`.
-- A missing resource returns 404; one the user doesn't own returns 403, checked with `TodoList.user_id == user_id` (`_verify_list_access`). Rendering routes put the status on the error partial. `delete_*` and `reorder_todo` return a bare `Response(status_code=404/403)`.
+- A list is reachable by its Owner or a Recipient, checked with `get_accessible_list` in `core/deps.py`. A list the user can't reach returns 404 from list routes and 403 from todo routes; Owner-only list management (update, delete, share, remove Recipient) returns 403 to a Recipient, checked with `list_obj.user_id != user_id`. Rendering routes put the status on the error partial. `delete_*` and `reorder_todo` return a bare `Response(status_code=404/403)`.
 - Navigation after a mutation sets `response.headers["HX-Redirect"]` (login, register, logout, create/delete list). Fire-and-forget actions (reorder) return an empty `Response(status_code=200)`.
 - `/api` routes depend on `get_current_user_id`, which raises 401. The 401 handler in `main.py` turns that into `HX-Redirect` for HTMX requests and a 302 otherwise. `pages.py` checks `get_session` itself and redirects with `RedirectResponse(..., status_code=302)`.
 - `SQLAlchemyError` is caught globally in `main.py` and rendered as `error.html` with status 500. The `htmx:responseError` listener in `static/js/app.js` shows a generic toast for any non-2xx response.
