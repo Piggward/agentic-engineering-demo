@@ -301,7 +301,7 @@ class TestUserJourneys:
         assert "shared-marker" in response.text
 
     def _share_groceries_and_add_milk(self, client, db_session, recipients):
-        """Log the Owner and each Recipient in, share Groceries with them, and have the first add Milk."""
+        """Log the Owner and each Recipient in, share Groceries with them, and have the partner add Milk."""
         users = [("test@example.com", "testpass123"), *recipients]
         sessions = {}
         for email, password in users:
