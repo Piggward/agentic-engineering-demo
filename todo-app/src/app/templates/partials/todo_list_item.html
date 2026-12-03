@@ -12,7 +12,7 @@
     <sl-icon name="grip-vertical" class="drag-handle"></sl-icon>
     <div class="list-color-indicator" style="background-color: {{ list.color }}"></div>
     <div class="list-info">
-        <span class="list-name">{{ list.name }}</span>
+        <span class="list-name">{{ list.name }}{% if list.shares %} <sl-icon name="people" label="Shared" class="shared-marker"></sl-icon>{% endif %}</span>
         {% if list.description %}
         <span class="list-description">{{ list.description }}</span>
         {% endif %}

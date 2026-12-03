@@ -8,7 +8,7 @@
         <div class="list-header-info">
             <div class="list-header-color" style="background-color: {{ current_list.color }}"></div>
             <div>
-                <h2>{{ current_list.name }}</h2>
+                <h2>{{ current_list.name }}{% if is_owner and current_list.shares %} <sl-icon name="people" label="Shared" class="shared-marker"></sl-icon>{% endif %}</h2>
                 {% if current_list.description %}
                 <p class="list-header-description">{{ current_list.description }}</p>
                 {% endif %}

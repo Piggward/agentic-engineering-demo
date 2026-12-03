@@ -1,0 +1,10 @@
+<div id="shared-lists" class="shared-lists"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if shared_lists %}
+    <div class="shared-lists-header">
+        <h2>Shared with me</h2>
+    </div>
+    {% for list in shared_lists %}
+    {% include "partials/shared_list_item.html" %}
+    {% endfor %}
+    {% endif %}
+</div>

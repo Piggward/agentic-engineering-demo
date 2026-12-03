@@ -263,3 +263,39 @@ class TestUserJourneys:
         assert b"Shared by owner@example.com" in response.content
         milk_row = re.search(rf'class="todo-item completed[^"]*"\s+id="todo-{milk.id}"', response.text)
         assert milk_row is not None
+
+    def test_recipient_finds_shared_list_in_sidebar(self, client, db_session, test_user, partner):
+        """Test the partner lands on a list shared with them and the Owner sees the marker."""
+        sessions = {}
+        for email, password in (
+            ("test@example.com", "testpass123"),
+            ("partner@example.com", "partnerpass"),
+        ):
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        # Owner creates and shares Groceries
+        client.cookies.set("session_id", sessions["test@example.com"])
+        client.post("/api/lists", data={"name": "Groceries"})
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        response = client.post(
+            f"/api/lists/{groceries.id}/shares", data={"email": "partner@example.com"}
+        )
+        assert response.status_code == 200
+
+        # Partner, owning no list, opens /app and lands on Groceries
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.get("/app")
+        assert response.status_code == 200
+        assert response.url.path == f"/app/lists/{groceries.id}"
+        section = response.text.split('id="shared-lists"', 1)[1]
+        assert "Shared with me" in section
+        assert "Groceries" in section
+        assert "test@example.com" in section
+
+        # Owner's next page load shows the marker
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert "shared-marker" in response.text

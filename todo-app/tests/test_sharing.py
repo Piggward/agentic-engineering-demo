@@ -1,12 +1,14 @@
 """Tests for list sharing and Recipient access."""
 
 import re
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import inspect
+from sqlalchemy import event, inspect
 from sqlalchemy.exc import IntegrityError
 
-from app.core.deps import create_session
+from app.core.deps import create_session, get_own_lists, get_shared_lists
 from app.database import ListShare, Todo, TodoList, User
 
 
@@ -438,3 +440,358 @@ class TestListHeader:
             assert b"delete-list-header-btn" not in response.content
             assert b"share-list-header-btn" not in response.content
             assert b"share-list-dialog" not in response.content
+
+
+def _make_list(db_session, user, name, position, color="#3b82f6"):
+    """Create a list owned by the user."""
+    todo_list = TodoList(user_id=user.id, name=name, color=color, position=position)
+    db_session.add(todo_list)
+    db_session.commit()
+    db_session.refresh(todo_list)
+    return todo_list
+
+
+def _share(db_session, todo_list, user):
+    """Share a list with the user."""
+    share = ListShare(list_id=todo_list.id, user_id=user.id)
+    db_session.add(share)
+    db_session.commit()
+    return share
+
+
+def _shared_section(text):
+    """Return the Shared with me section's markup, up to the end of the sidebar."""
+    assert 'id="shared-lists"' in text
+    return text.split('id="shared-lists"', 1)[1].split("</aside>", 1)[0]
+
+
+def _own_section(text):
+    """Return the reorder form's markup, which holds the User's own lists."""
+    return text.split('id="sidebar-lists"', 1)[1].split("</form>", 1)[0]
+
+
+def _entry(text, list_id):
+    """Return one sidebar entry's markup, up to the next entry or the end of its section."""
+    rest = text.split(f'id="list-{list_id}"', 1)[1]
+    return re.split(r'class="list-item|</form>|id="shared-lists"', rest, maxsplit=1)[0]
+
+
+def _header(text):
+    """Return the list header's markup."""
+    return text.split('class="list-header"', 1)[1].split('class="search-bar"', 1)[0]
+
+
+def _is_active(text, list_id):
+    """Return whether the sidebar entry of the list carries the active class."""
+    return re.search(rf'class="list-item[^"]*\bactive\b[^"]*"\s+id="list-{list_id}"', text) is not None
+
+
+@contextmanager
+def _count_statements(db_session):
+    """Collect the SQL statements run on the test database."""
+    statements = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    bind = db_session.get_bind()
+    event.listen(bind, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(bind, "before_cursor_execute", record)
+
+
+@pytest.fixture
+def third(db_session):
+    """Create a third user who shares a list with the partner."""
+    user = User(email="third@example.com", password="thirdpass")
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def partner_sidebar(db_session, test_user, partner, third):
+    """Give the partner "Work" and share "Groceries" and "chores" with them."""
+    work = _make_list(db_session, partner, "Work", 0)
+    groceries = _make_list(db_session, test_user, "Groceries", 0, "#ef4444")
+    _add_todo(db_session, groceries, "Bread", 0)
+    eggs = _add_todo(db_session, groceries, "Eggs", 1)
+    eggs.is_completed = True
+    db_session.commit()
+    chores = _make_list(db_session, third, "chores", 0, "#10b981")
+    _share(db_session, groceries, partner)
+    _share(db_session, chores, partner)
+    return SimpleNamespace(work=work, groceries=groceries, chores=chores)
+
+
+class TestSidebarQueries:
+    """Tests for the own-lists and shared-lists sidebar queries."""
+
+    def test_shared_lists_only_shared_with_user(
+        self, db_session, partner_sidebar, partner, third, stranger
+    ):
+        """Test only lists shared with the User come back, in case-insensitive name order."""
+        _share(db_session, _make_list(db_session, third, "Attic", 1), stranger)
+        names = [todo_list.name for todo_list in get_shared_lists(db_session, partner.id)]
+        assert names == ["chores", "Groceries"]
+
+    def test_owner_and_shares_loaded_without_further_query(
+        self, db_session, partner_sidebar, test_user, partner
+    ):
+        """Test reading the Owner email and the shares runs no statement per list."""
+        db_session.expire_all()
+        shared = get_shared_lists(db_session, partner.id)
+        own = get_own_lists(db_session, test_user.id)
+        with _count_statements(db_session) as statements:
+            emails = [todo_list.user.email for todo_list in shared]
+            shared_flags = [bool(todo_list.shares) for todo_list in own]
+        assert emails == ["third@example.com", "test@example.com"]
+        assert shared_flags == [True]
+        assert statements == []
+
+
+class TestSharedWithMe:
+    """Tests for the Shared with me sidebar section."""
+
+    def test_section_lists_shared_entries(self, client, partner_sidebar, partner):
+        """Test the partner sees own lists, then shared entries by name with Owner, color, count."""
+        _act_as(client, partner)
+        response = client.get(f"/app/lists/{partner_sidebar.work.id}")
+        assert response.status_code == 200
+        assert "Work" in _own_section(response.text)
+        section = _shared_section(response.text)
+        assert "Shared with me" in section
+        assert section.index("chores") < section.index("Groceries")
+        chores = _entry(section, partner_sidebar.chores.id)
+        assert "third@example.com" in chores
+        assert "#10b981" in chores
+        assert f'id="list-{partner_sidebar.chores.id}-count">0<' in chores
+        groceries = _entry(section, partner_sidebar.groceries.id)
+        assert "test@example.com" in groceries
+        assert "#ef4444" in groceries
+        assert f'id="list-{partner_sidebar.groceries.id}-count">1<' in groceries
+
+    def test_no_section_without_share(self, authenticated_client, db_session, test_list, partner):
+        """Test no Shared with me section renders for a User without shares."""
+        work = _make_list(db_session, partner, "Work", 0)
+        _act_as(authenticated_client, partner)
+        response = authenticated_client.get(f"/app/lists/{work.id}")
+        assert 'id="shared-lists"' in response.text
+        assert "Shared with me" not in response.text
+
+        # After the Owner deletes the only list shared with the partner
+        _share(db_session, test_list, partner)
+        assert "Shared with me" in authenticated_client.get(f"/app/lists/{work.id}").text
+        db_session.delete(test_list)
+        db_session.commit()
+        response = authenticated_client.get(f"/app/lists/{work.id}")
+        assert "Shared with me" not in response.text
+
+    def test_owner_page_has_no_section(self, authenticated_client, shared_list):
+        """Test the Owner of a shared list gets no Shared with me section."""
+        response = authenticated_client.get(f"/app/lists/{shared_list.id}")
+        assert response.status_code == 200
+        assert "Shared with me" not in response.text
+
+    def test_shared_entry_opens_as_active_list(self, client, partner_sidebar, partner):
+        """Test the shared entry loads the list at its URL and is the highlighted Active list."""
+        groceries_id = partner_sidebar.groceries.id
+        _act_as(client, partner)
+        response = client.get(f"/app/lists/{groceries_id}")
+        assert response.status_code == 200
+        assert _is_active(response.text, groceries_id)
+        assert not _is_active(response.text, partner_sidebar.work.id)
+        entry = _entry(_shared_section(response.text), groceries_id)
+        assert f'hx-get="/api/lists/{groceries_id}"' in entry
+        assert f'hx-push-url="/app/lists/{groceries_id}"' in entry
+        assert 'hx-target="#main-content"' in entry
+        assert client.get(f"/api/lists/{groceries_id}").status_code == 200
+
+    def test_section_outside_reorder_form(self, client, partner_sidebar, partner):
+        """Test shared entries sit after the reorder form and carry no drag or management controls."""
+        _act_as(client, partner)
+        text = client.get(f"/app/lists/{partner_sidebar.work.id}").text
+        form_end = text.index("</form>", text.index('id="sidebar-lists"'))
+        assert text.index('id="shared-lists"') > form_end
+        section = _shared_section(text)
+        for markup in ("drag-handle", 'name="list_id"', "edit-list-btn", "delete-list-btn"):
+            assert markup not in section
+
+
+class TestSharedCounts:
+    """Tests for the Incomplete count of a shared entry."""
+
+    def test_task_actions_update_shared_count(
+        self, client, db_session, partner_sidebar, partner, test_user
+    ):
+        """Test the partner's quick-add and complete swap the shared entry's count."""
+        groceries_id = partner_sidebar.groceries.id
+        count_id = f'id="list-{groceries_id}-count"'
+        _act_as(client, partner)
+        page = client.get(f"/app/lists/{groceries_id}").text
+        assert count_id in _shared_section(page)
+
+        response = client.post("/api/todos", data={"list_id": groceries_id, "title": "Milk"})
+        assert f'{count_id} hx-swap-oob="true">2<' in response.text
+        bread = db_session.query(Todo).filter(Todo.title == "Bread").one()
+        response = client.patch(f"/api/todos/{bread.id}/toggle")
+        assert f'{count_id} hx-swap-oob="true">1<' in response.text
+
+        _act_as(client, test_user)
+        page = client.get(f"/app/lists/{groceries_id}").text
+        assert f'{count_id}>1<' in _entry(_own_section(page), groceries_id)
+
+
+class TestSidebarResponses:
+    """Tests for the sidebar fragments of GET /api/lists and reorder."""
+
+    def _assert_sidebar(self, text, sidebar, home):
+        """Assert own lists Home then Work, and the out-of-band Shared with me section."""
+        assert text.index(f'id="list-{home.id}"') < text.index(f'id="list-{sidebar.work.id}"')
+        oob = re.search(r'<div id="shared-lists"[^>]*hx-swap-oob="true"', text)
+        assert oob is not None
+        section = text[oob.start():]
+        assert "Shared with me" in section
+        assert "third@example.com" in _entry(section, sidebar.chores.id)
+        assert f'id="list-{sidebar.chores.id}-count">0<' in section
+        assert "test@example.com" in _entry(section, sidebar.groceries.id)
+        assert f'id="list-{sidebar.groceries.id}-count">1<' in section
+
+    def test_reorder_and_get_render_section(self, client, db_session, partner_sidebar, partner):
+        """Test reorder and GET /api/lists render own lists in order and the section."""
+        home = _make_list(db_session, partner, "Home", 1)
+        _act_as(client, partner)
+        response = client.post(
+            "/api/lists/reorder", data={"list_id": [home.id, partner_sidebar.work.id]}
+        )
+        assert response.status_code == 200
+        self._assert_sidebar(response.text, partner_sidebar, home)
+        response = client.get("/api/lists")
+        assert response.status_code == 200
+        self._assert_sidebar(response.text, partner_sidebar, home)
+
+    def test_reorder_touches_only_own_lists(
+        self, client, db_session, partner_sidebar, partner, test_user
+    ):
+        """Test a reorder naming a shared list moves only the partner's own lists."""
+        groceries = partner_sidebar.groceries
+        work = partner_sidebar.work
+        home = _make_list(db_session, partner, "Home", 1)
+        errands = _make_list(db_session, test_user, "Errands", 1)
+        _act_as(client, partner)
+        client.post("/api/lists/reorder", data={"list_id": [groceries.id, home.id, work.id]})
+        db_session.expire_all()
+        assert home.position < work.position
+        assert groceries.position == 0
+
+        # Groceries last in the request would move to position 2 if reorder touched it
+        client.post("/api/lists/reorder", data={"list_id": [home.id, work.id, groceries.id]})
+        db_session.expire_all()
+        assert groceries.position == 0
+
+        _act_as(client, test_user)
+        text = client.get("/api/lists").text
+        assert text.index(f'id="list-{groceries.id}"') < text.index(f'id="list-{errands.id}"')
+
+
+class TestAutoSelect:
+    """Tests for the list /app opens."""
+
+    def test_app_picks_own_list_first(self, client, partner_sidebar, partner, db_session):
+        """Test /app opens the first shared entry only while the User owns no list."""
+        db_session.delete(partner_sidebar.work)
+        db_session.commit()
+        _act_as(client, partner)
+        response = client.get("/app", follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == f"/app/lists/{partner_sidebar.chores.id}"
+
+        client.post("/api/lists", data={"name": "Work"})
+        work = db_session.query(TodoList).filter(
+            TodoList.user_id == partner.id, TodoList.name == "Work"
+        ).one()
+        response = client.get("/app", follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == f"/app/lists/{work.id}"
+
+    def test_app_without_lists_renders_empty_state(self, client, stranger):
+        """Test /app renders the empty state for a User with no own or shared list."""
+        _act_as(client, stranger)
+        response = client.get("/app", follow_redirects=False)
+        assert response.status_code == 200
+        assert b"Select a list to get started" in response.content
+
+
+class TestSharedMarker:
+    """Tests for the Owner's shared marker."""
+
+    def test_marker_on_shared_list_only(self, client, db_session, test_user, partner):
+        """Test the marker shows on the Owner's shared list and not elsewhere."""
+        groceries = _make_list(db_session, test_user, "Groceries", 0)
+        work = _make_list(db_session, test_user, "Work", 1)
+        _share(db_session, groceries, partner)
+
+        _act_as(client, test_user)
+        text = client.get(f"/app/lists/{groceries.id}").text
+        assert "shared-marker" in _entry(_own_section(text), groceries.id)
+        assert "shared-marker" not in _entry(_own_section(text), work.id)
+        assert "shared-marker" in _header(text)
+        assert "shared-marker" in _header(client.get(f"/api/lists/{groceries.id}").text)
+        text = client.get(f"/app/lists/{work.id}").text
+        assert "shared-marker" not in _header(text)
+        assert "shared-marker" not in _entry(_own_section(text), work.id)
+
+        _act_as(client, partner)
+        assert "shared-marker" not in client.get(f"/app/lists/{groceries.id}").text
+        assert "shared-marker" not in client.get(f"/api/lists/{groceries.id}").text
+
+    def test_marker_follows_current_shares(self, authenticated_client, db_session, test_list, partner):
+        """Test the marker appears after a share and is gone once the share is deleted."""
+        url = f"/app/lists/{test_list.id}"
+        assert "shared-marker" not in authenticated_client.get(url).text
+
+        authenticated_client.post(
+            f"/api/lists/{test_list.id}/shares", data={"email": "partner@example.com"}
+        )
+        text = authenticated_client.get(url).text
+        assert "shared-marker" in _entry(_own_section(text), test_list.id)
+        assert "shared-marker" in _header(text)
+
+        db_session.delete(db_session.query(ListShare).one())
+        db_session.commit()
+        text = authenticated_client.get(url).text
+        assert "shared-marker" not in _entry(_own_section(text), test_list.id)
+        assert "shared-marker" not in _header(text)
+
+
+class TestSidebarQueryCount:
+    """Tests that sidebar renders add no per-list query for sharing."""
+
+    def _statements(self, client, db_session, url):
+        """Count the SQL statements of one request on a fresh identity map."""
+        db_session.expire_all()
+        with _count_statements(db_session) as statements:
+            assert client.get(url).status_code == 200
+        return len(statements)
+
+    def test_shared_own_list_adds_at_most_one(self, client, db_session, test_user, partner):
+        """Test one more own list with a share raises the Owner's sidebar statements by at most 1."""
+        first = _make_list(db_session, test_user, "First", 0)
+        _act_as(client, test_user)
+        urls = ("/api/lists", f"/app/lists/{first.id}")
+        before = [self._statements(client, db_session, url) for url in urls]
+        _share(db_session, _make_list(db_session, test_user, "Second", 1), partner)
+        after = [self._statements(client, db_session, url) for url in urls]
+        assert all(a - b <= 1 for a, b in zip(after, before)), (before, after)
+
+    def test_shared_list_adds_at_most_one(self, client, db_session, partner_sidebar, partner, third):
+        """Test one more list shared with the partner raises their sidebar statements by at most 1."""
+        _act_as(client, partner)
+        urls = ("/api/lists", f"/app/lists/{partner_sidebar.work.id}")
+        before = [self._statements(client, db_session, url) for url in urls]
+        _share(db_session, _make_list(db_session, third, "Attic", 1), partner)
+        after = [self._statements(client, db_session, url) for url in urls]
+        assert all(a - b <= 1 for a, b in zip(after, before)), (before, after)

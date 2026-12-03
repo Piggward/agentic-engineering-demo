@@ -8,7 +8,12 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_accessible_list, get_current_user_id
+from app.core.deps import (
+    get_accessible_list,
+    get_current_user_id,
+    get_own_lists,
+    get_shared_lists,
+)
 from app.database import ListShare, Todo, TodoList, User, get_db
 from app.utils import format_date, format_date_input, is_due_today, is_overdue
 
@@ -29,17 +34,14 @@ async def get_lists(
     db: Session = Depends(get_db),
 ):
     """Get all lists for sidebar."""
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
     return templates.TemplateResponse(
         request=request,
         name="partials/sidebar_lists.html",
-        context={"lists": lists, "active_list": None},
+        context={
+            "lists": get_own_lists(db, user_id),
+            "shared_lists": get_shared_lists(db, user_id),
+            "active_list": None,
+        },
     )
 
 
@@ -284,14 +286,6 @@ async def reorder_lists(
 
     db.commit()
 
-    # Return updated sidebar lists
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
     # Determine active list from referer URL
     referer = request.headers.get("referer", "")
     active_list_id = None
@@ -305,5 +299,9 @@ async def reorder_lists(
     return templates.TemplateResponse(
         request=request,
         name="partials/sidebar_lists.html",
-        context={"lists": lists, "active_list": active_list},
+        context={
+            "lists": get_own_lists(db, user_id),
+            "shared_lists": get_shared_lists(db, user_id),
+            "active_list": active_list,
+        },
     )

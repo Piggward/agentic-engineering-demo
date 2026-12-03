@@ -217,7 +217,8 @@ body {
     text-overflow: ellipsis;
 }
 
-.list-description {
+.list-description,
+.list-owner {
     display: block;
     font-size: 12px;
     color: var(--color-text-muted);
@@ -226,7 +227,8 @@ body {
     text-overflow: ellipsis;
 }
 
-.list-item.active .list-description {
+.list-item.active .list-description,
+.list-item.active .list-owner {
     color: var(--color-text-muted);
 }
 
@@ -328,6 +330,32 @@ body {
 .list-header-description {
     color: var(--color-text-muted);
     margin-top: 4px;
+}
+
+.shared-lists {
+    padding: 0 8px 8px;
+}
+
+.shared-lists-header {
+    padding: 8px 4px;
+    border-top: 1px solid var(--color-border);
+}
+
+.shared-lists-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Shared entries have no actions, so the count stays on hover */
+.shared-list-item:hover .list-count {
+    display: inline;
+}
+
+.shared-marker {
+    color: var(--color-text-muted);
+    font-size: 0.85em;
+    vertical-align: middle;
 }
 
 .list-header-shared-by {

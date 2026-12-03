@@ -81,9 +81,22 @@
       "dependsOn": [
         "S01"
       ],
-      "status": "pending",
+      "status": "done",
       "fis": "s02-shared-with-me-sidebar-and-shared-marker.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04",
+        "TI05",
+        "TI06",
+        "TI07",
+        "TI08"
+      ],
+      "verified": {
+        "at": "2026-12-03T09:17Z",
+        "summary": "uv run pytest -q -> exit=0, 121 passed in 2.98s"
+      },
       "scope": "A Recipient finds shared lists in a Shared with me sidebar section (name order, not draggable, hidden when empty, Owner email and Incomplete count per entry) on every response that renders the sidebar or a count, and /app auto-selects a shared list only when the User owns none. The Owner sees a shared marker on a list with at least one Recipient, in the sidebar and list header, derived from the current shares at render time so ending a share clears it with no extra work.",
       "sourceRefs": [
         "docs/specs/let-people-share-their-lists/prd.md#fr4-shared-with-me-sidebar-section",

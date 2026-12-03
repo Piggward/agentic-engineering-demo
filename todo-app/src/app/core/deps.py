@@ -5,9 +5,10 @@ from typing import Annotated, Optional
 from uuid import uuid4
 
 from fastapi import Cookie, HTTPException, Request, Response
-from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
-from app.database import ListShare, TodoList
+from app.database import ListShare, TodoList, User
 
 # In-memory session storage - sessions lost on restart
 sessions: dict[str, dict] = {}
@@ -69,6 +70,30 @@ def get_accessible_list(db: Session, list_id: str, user_id: str) -> TodoList | N
         .first()
     )
     return list_obj if share else None
+
+
+def get_own_lists(db: Session, user_id: str) -> list[TodoList]:
+    """Return the user's own lists in sidebar order, with their shares loaded."""
+    return (
+        db.query(TodoList)
+        .filter(TodoList.user_id == user_id)
+        .options(selectinload(TodoList.shares))
+        .order_by(TodoList.position)
+        .all()
+    )
+
+
+def get_shared_lists(db: Session, user_id: str) -> list[TodoList]:
+    """Return the lists shared with the user in name order, with their Owner loaded."""
+    return (
+        db.query(TodoList)
+        .join(ListShare, ListShare.list_id == TodoList.id)
+        .join(User, TodoList.user_id == User.id)
+        .filter(ListShare.user_id == user_id)
+        .options(contains_eager(TodoList.user))
+        .order_by(func.lower(TodoList.name))
+        .all()
+    )
 
 
 def set_session_cookie(response: Response, session_id: str) -> None:
