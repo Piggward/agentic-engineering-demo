@@ -175,12 +175,10 @@ class TestStrangerAccess:
     """Tests that a user with no share gets today's responses."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, client, db_session, test_list, partner, stranger):
-        """Share the test list with the partner, add a todo, and act as the stranger."""
-        db_session.add(ListShare(list_id=test_list.id, user_id=partner.id))
-        db_session.commit()
-        self.todo_list = test_list
-        self.todo = _add_todo(db_session, test_list, "Bread", 0)
+    def _setup(self, client, db_session, shared_list, stranger):
+        """Add a todo to the shared list and act as the stranger."""
+        self.todo_list = shared_list
+        self.todo = _add_todo(db_session, shared_list, "Bread", 0)
         self.db = db_session
         _act_as(client, stranger)
 
