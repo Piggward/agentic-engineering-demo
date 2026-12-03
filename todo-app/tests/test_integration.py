@@ -1,8 +1,12 @@
 """Integration tests for full user journeys."""
 
-import pytest
+import re
+from datetime import datetime, timezone
 
-from app.database import Todo, TodoList, User
+import pytest
+from sqlalchemy import func
+
+from app.database import ListShare, Todo, TodoList, User
 
 
 class TestUserJourneys:
@@ -206,3 +210,210 @@ class TestUserJourneys:
         assert "Buy birthday gift" in content
         assert "Call mom" not in content
         assert "Send email" not in content
+
+    def test_owner_shares_list_and_recipient_works_it(self, client, db_session):
+        """Test Owner and Recipient each log in and see the other's change on one shared list."""
+        db_session.add_all([
+            User(email="owner@example.com", password="ownerpass"),
+            User(email="partner@example.com", password="partnerpass"),
+        ])
+        db_session.commit()
+
+        # Each logs in through the login route; keep both sessions
+        sessions = {}
+        credentials = (
+            ("owner@example.com", "ownerpass"),
+            ("partner@example.com", "partnerpass"),
+        )
+        for email, password in credentials:
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            assert "HX-Redirect" in response.headers
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        # Owner creates and shares the list
+        client.cookies.set("session_id", sessions["owner@example.com"])
+        response = client.post("/api/lists", data={"name": "Groceries"})
+        assert response.status_code == 200
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        response = client.post(
+            f"/api/lists/{groceries.id}/shares", data={"email": "partner@example.com"}
+        )
+        assert response.status_code == 200
+        assert b"partner@example.com" in response.content
+        assert db_session.query(ListShare).filter(ListShare.list_id == groceries.id).count() == 1
+
+        # Partner quick-adds Milk
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Milk"})
+        assert response.status_code == 200
+        milk = db_session.query(Todo).filter(Todo.title == "Milk").one()
+
+        # Owner sees Milk and completes it
+        client.cookies.set("session_id", sessions["owner@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert response.status_code == 200
+        assert b"Milk" in response.content
+        response = client.patch(f"/api/todos/{milk.id}/toggle")
+        assert response.status_code == 200
+
+        # Partner reopens the list and sees Milk completed
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert response.status_code == 200
+        assert b"Shared by owner@example.com" in response.content
+        milk_row = re.search(rf'class="todo-item completed[^"]*"\s+id="todo-{milk.id}"', response.text)
+        assert milk_row is not None
+
+    def test_recipient_finds_shared_list_in_sidebar(self, client, db_session, test_user, partner):
+        """Test the partner lands on a list shared with them and the Owner sees the marker."""
+        sessions = {}
+        for email, password in (
+            ("test@example.com", "testpass123"),
+            ("partner@example.com", "partnerpass"),
+        ):
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        # Owner creates and shares Groceries
+        client.cookies.set("session_id", sessions["test@example.com"])
+        client.post("/api/lists", data={"name": "Groceries"})
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        response = client.post(
+            f"/api/lists/{groceries.id}/shares", data={"email": "partner@example.com"}
+        )
+        assert response.status_code == 200
+
+        # Partner, owning no list, opens /app and lands on Groceries
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.get("/app")
+        assert response.status_code == 200
+        assert response.url.path == f"/app/lists/{groceries.id}"
+        section = response.text.split('id="shared-lists"', 1)[1]
+        assert "Shared with me" in section
+        assert "Groceries" in section
+        assert "test@example.com" in section
+
+        # Owner's next page load shows the marker
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.get(f"/app/lists/{groceries.id}")
+        assert "shared-marker" in response.text
+
+    def _share_groceries_and_add_milk(self, client, db_session, recipients):
+        """Log the Owner and each Recipient in, share Groceries with them, and have the partner add Milk."""
+        users = [("test@example.com", "testpass123"), *recipients]
+        sessions = {}
+        for email, password in users:
+            response = client.post("/auth/login", data={"email": email, "password": password})
+            assert response.status_code == 200
+            sessions[email] = client.cookies.get("session_id")
+            client.cookies.clear()
+
+        client.cookies.set("session_id", sessions["test@example.com"])
+        client.post("/api/lists", data={"name": "Groceries"})
+        groceries = db_session.query(TodoList).filter(TodoList.name == "Groceries").one()
+        for email, _ in recipients:
+            response = client.post(f"/api/lists/{groceries.id}/shares", data={"email": email})
+            assert response.status_code == 200
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Milk"})
+        assert response.status_code == 200
+        return groceries, sessions
+
+    def _owner_marker(self, client, sessions, groceries):
+        """Return whether the Owner's next list page shows the marker in the sidebar and the header."""
+        client.cookies.set("session_id", sessions["test@example.com"])
+        text = client.get(f"/app/lists/{groceries.id}").text
+        sidebar = text.split('id="sidebar-lists"', 1)[1].split("</form>", 1)[0]
+        header = text.split('class="list-header"', 1)[1].split('class="search-bar"', 1)[0]
+        return "shared-marker" in sidebar, "shared-marker" in header
+
+    def _assert_share_ended(self, client, sessions, groceries):
+        """Assert Milk stays for the Owner and the former Recipient has lost Groceries."""
+        client.cookies.set("session_id", sessions["test@example.com"])
+        assert b"Milk" in client.get(f"/app/lists/{groceries.id}").content
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        text = client.get("/app").text
+        section = text.split('id="shared-lists"', 1)[1].split("</aside>", 1)[0]
+        assert "Groceries" not in section
+        response = client.get(f"/app/lists/{groceries.id}", follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == "/app"
+        response = client.post("/api/todos", data={"list_id": groceries.id, "title": "Eggs"})
+        assert response.status_code == 404
+
+    def test_share_ends_by_remove_keeps_tasks(self, client, db_session, test_user, partner):
+        """Test the Owner removing Recipients keeps Milk, ends access, and clears the marker with the last."""
+        db_session.add(User(email="third@example.com", password="thirdpass"))
+        db_session.commit()
+        third = db_session.query(User).filter(User.email == "third@example.com").one()
+        groceries, sessions = self._share_groceries_and_add_milk(
+            client, db_session, [("partner@example.com", "partnerpass"), ("third@example.com", "thirdpass")]
+        )
+
+        # Owner removes the partner; the third User keeps the marker on
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares/{partner.id}")
+        assert response.status_code == 200
+        assert self._owner_marker(client, sessions, groceries) == (True, True)
+        self._assert_share_ended(client, sessions, groceries)
+
+        # Owner removes the last Recipient; the marker clears
+        client.cookies.set("session_id", sessions["test@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares/{third.id}")
+        assert response.status_code == 200
+        assert self._owner_marker(client, sessions, groceries) == (False, False)
+        assert db_session.query(Todo).filter(Todo.list_id == groceries.id).count() == 1
+
+    def test_share_ends_by_leave_keeps_tasks(self, client, db_session, test_user, partner):
+        """Test the partner leaving keeps Milk, ends their access, and clears the Owner's marker."""
+        groceries, sessions = self._share_groceries_and_add_milk(
+            client, db_session, [("partner@example.com", "partnerpass")]
+        )
+        assert self._owner_marker(client, sessions, groceries) == (True, True)
+
+        client.cookies.set("session_id", sessions["partner@example.com"])
+        response = client.delete(f"/api/lists/{groceries.id}/shares")
+        assert response.status_code == 200
+        assert response.headers["HX-Redirect"] == "/app"
+
+        self._assert_share_ended(client, sessions, groceries)
+        assert self._owner_marker(client, sessions, groceries) == (False, False)
+
+    def test_metric_counts_recipient_completions(
+        self, client, test_user, partner, shared_list, db_session
+    ):
+        """Test the PRD success-metric query splits Owner from Recipient completions."""
+        from app.core.deps import create_session
+
+        owner_task = Todo(list_id=shared_list.id, title="Owner task", position=0)
+        partner_task = Todo(list_id=shared_list.id, title="Partner task", position=1)
+        pre_release = Todo(
+            list_id=shared_list.id,
+            title="Pre-release task",
+            position=2,
+            is_completed=True,
+            completed_at=datetime(2026, 11, 1, tzinfo=timezone.utc),
+        )
+        db_session.add_all([owner_task, partner_task, pre_release])
+        db_session.commit()
+
+        for user, task in [(test_user, owner_task), (partner, partner_task)]:
+            client.cookies.set("session_id", create_session(user.id))
+            assert client.patch(f"/api/todos/{task.id}/toggle").status_code == 200
+
+        # PRD Success Metrics, "How observed"
+        by_owner = (Todo.completed_by_id == TodoList.user_id).label("by_owner")
+        counts = dict(
+            db_session.query(by_owner, func.count(Todo.id))
+            .join(TodoList, Todo.list_id == TodoList.id)
+            .filter(Todo.is_completed.is_(True), Todo.completed_by_id.isnot(None))
+            .group_by(by_owner)
+            .all()
+        )
+        assert counts == {True: 1, False: 1}

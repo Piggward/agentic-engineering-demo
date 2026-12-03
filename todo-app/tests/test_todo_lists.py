@@ -1,5 +1,7 @@
 """Tests for todo list routes."""
 
+import re
+
 import pytest
 
 from app.database import Todo, TodoList
@@ -39,6 +41,17 @@ class TestTodoLists:
         assert response.status_code == 200
         assert b"required" in response.content
 
+    def test_create_list_invalid_color(self, authenticated_client, db_session):
+        """Test creating list with a non-hex color is rejected, so no CSS is stored."""
+        response = authenticated_client.post(
+            "/api/lists",
+            data={"name": "Injected", "color": "red;position:fixed"},
+        )
+        assert response.status_code == 200
+        assert b"Invalid color" in response.content
+        assert "HX-Redirect" not in response.headers
+        assert db_session.query(TodoList).filter(TodoList.name == "Injected").first() is None
+
     def test_get_list(self, authenticated_client, test_list):
         """Test getting a specific list."""
         response = authenticated_client.get(f"/api/lists/{test_list.id}")
@@ -67,6 +80,19 @@ class TestTodoLists:
         assert test_list.name == "Updated Name"
         assert test_list.description == "Updated description"
         assert test_list.color == "#00ff00"
+
+    def test_update_list_invalid_color(self, authenticated_client, test_list, db_session):
+        """Test updating list with a non-hex color is rejected and the color kept."""
+        response = authenticated_client.put(
+            f"/api/lists/{test_list.id}",
+            data={"name": "Updated Name", "color": "red;position:fixed"},
+        )
+        assert response.status_code == 200
+        assert b"Invalid color" in response.content
+
+        db_session.refresh(test_list)
+        assert test_list.color == "#3b82f6"
+        assert test_list.name != "Updated Name"
 
     def test_delete_list(self, authenticated_client, test_list, db_session):
         """Test deleting a list."""
@@ -127,3 +153,75 @@ class TestTodoLists:
         assert list3.position == 0
         assert list1.position == 1
         assert list2.position == 2
+
+
+XSS_PAYLOAD = "x');alert(1);//"
+TODO_BUTTONS = ("edit-todo-btn", "delete-todo-btn")
+SIDEBAR_BUTTONS = ("edit-list-btn", "delete-list-btn")
+HEADER_BUTTONS = ("edit-list-header-btn", "delete-list-header-btn")
+
+
+def _store_payload(db_session, todo_list, todo):
+    """Give the list name and todo title a quote-breaking script payload."""
+    todo_list.name = XSS_PAYLOAD
+    todo.title = XSS_PAYLOAD
+    db_session.commit()
+
+
+def _assert_no_inline_handlers(html, button_classes):
+    """Assert each button class renders without an inline onclick handler."""
+    for css_class in button_classes:
+        tags = re.findall(rf'<sl-icon-button[^>]*class="[^"]*\b{css_class}\b[^>]*>', html)
+        assert tags, f"{css_class} not rendered"
+        for tag in tags:
+            assert "onclick=" not in tag, f"{css_class} has inline onclick: {tag}"
+
+
+class TestInlineHandlers:
+    """Tests that buttons rendering user data carry no inline onclick (stored XSS)."""
+
+    def test_render_list_page_no_inline_handlers(
+        self, authenticated_client, test_list, test_todo, db_session
+    ):
+        """Test the full list page binds todo, sidebar and header buttons by class only."""
+        _store_payload(db_session, test_list, test_todo)
+
+        response = authenticated_client.get(f"/app/lists/{test_list.id}")
+
+        assert response.status_code == 200
+        _assert_no_inline_handlers(
+            response.text, TODO_BUTTONS + SIDEBAR_BUTTONS + HEADER_BUTTONS
+        )
+
+    def test_render_list_content_no_inline_handlers(
+        self, authenticated_client, test_list, test_todo, db_session
+    ):
+        """Test the list content fragment binds todo and header buttons by class only."""
+        _store_payload(db_session, test_list, test_todo)
+
+        response = authenticated_client.get(f"/api/lists/{test_list.id}")
+
+        assert response.status_code == 200
+        _assert_no_inline_handlers(response.text, TODO_BUTTONS + HEADER_BUTTONS)
+
+    def test_render_sidebar_no_inline_handlers(
+        self, authenticated_client, test_list, test_todo, db_session
+    ):
+        """Test the sidebar list fragment binds list buttons by class only."""
+        _store_payload(db_session, test_list, test_todo)
+
+        response = authenticated_client.get("/api/lists")
+
+        assert response.status_code == 200
+        _assert_no_inline_handlers(response.text, SIDEBAR_BUTTONS)
+
+    def test_render_todo_partial_no_inline_handlers(
+        self, authenticated_client, test_list, test_todo, db_session
+    ):
+        """Test the single todo fragment binds its buttons by class only."""
+        _store_payload(db_session, test_list, test_todo)
+
+        response = authenticated_client.get(f"/api/todos/{test_todo.id}")
+
+        assert response.status_code == 200
+        _assert_no_inline_handlers(response.text, TODO_BUTTONS)

@@ -114,7 +114,8 @@ body {
     flex-shrink: 0;
 }
 
-.sidebar-header h2 {
+.sidebar-header h2,
+.shared-lists-header h2 {
     font-size: 16px;
     font-weight: 600;
     margin: 0;
@@ -217,7 +218,8 @@ body {
     text-overflow: ellipsis;
 }
 
-.list-description {
+.list-description,
+.list-owner {
     display: block;
     font-size: 12px;
     color: var(--color-text-muted);
@@ -226,7 +228,8 @@ body {
     text-overflow: ellipsis;
 }
 
-.list-item.active .list-description {
+.list-item.active .list-description,
+.list-item.active .list-owner {
     color: var(--color-text-muted);
 }
 
@@ -328,6 +331,59 @@ body {
 .list-header-description {
     color: var(--color-text-muted);
     margin-top: 4px;
+}
+
+.shared-lists {
+    padding: 0 8px 8px;
+}
+
+.shared-lists-header {
+    padding: 8px 4px;
+    border-top: 1px solid var(--color-border);
+}
+
+/* Shared entries have no actions, so the count stays on hover */
+.shared-list-item:hover .list-count {
+    display: inline;
+}
+
+.shared-marker {
+    color: var(--color-text-muted);
+    font-size: 0.85em;
+    vertical-align: middle;
+}
+
+.list-header-shared-by {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    margin-top: 4px;
+}
+
+.share-recipients {
+    margin-top: 16px;
+}
+
+.share-recipients-title {
+    font-size: 0.875rem;
+    margin-bottom: 8px;
+}
+
+.share-recipients-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.share-recipient {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.share-recipients-empty {
+    color: var(--color-text-muted);
 }
 
 .list-header-actions {

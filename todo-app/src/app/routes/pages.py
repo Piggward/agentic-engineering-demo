@@ -7,8 +7,14 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_optional_user_id, get_session
-from app.database import Todo, TodoList, User, get_db
+from app.core.deps import (
+    get_accessible_list,
+    get_optional_user_id,
+    get_own_lists,
+    get_session,
+    get_shared_lists,
+)
+from app.database import Todo, User, get_db
 from app.utils import format_date, format_date_input, is_due_today, is_overdue
 
 router = APIRouter(tags=["pages"])
@@ -82,17 +88,14 @@ async def app_page(
     if not user:
         return RedirectResponse(url="/login", status_code=302)
 
-    # Get user's lists with todo counts
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
-    # Auto-select first list if available
+    # Auto-select the first own list, else the first shared one
+    lists = get_own_lists(db, user_id)
     if lists:
         return RedirectResponse(url=f"/app/lists/{lists[0].id}", status_code=302)
+
+    shared_lists = get_shared_lists(db, user_id)
+    if shared_lists:
+        return RedirectResponse(url=f"/app/lists/{shared_lists[0].id}", status_code=302)
 
     return templates.TemplateResponse(
         request=request,
@@ -100,6 +103,7 @@ async def app_page(
         context={
             "user": user,
             "lists": lists,
+            "shared_lists": shared_lists,
             "active_list": None,
             "todos": [],
         },
@@ -124,17 +128,11 @@ async def app_list_page(
         return RedirectResponse(url="/login", status_code=302)
 
     # Get all lists
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
+    lists = get_own_lists(db, user_id)
+    shared_lists = get_shared_lists(db, user_id)
 
     # Get the active list
-    active_list = db.query(TodoList).filter(
-        TodoList.id == list_id, TodoList.user_id == user_id
-    ).first()
+    active_list = get_accessible_list(db, list_id, user_id)
 
     if not active_list:
         return RedirectResponse(url="/app", status_code=302)
@@ -153,7 +151,9 @@ async def app_list_page(
         context={
             "user": user,
             "lists": lists,
+            "shared_lists": shared_lists,
             "active_list": active_list,
             "todos": todos,
+            "is_owner": active_list.user_id == user_id,
         },
     )

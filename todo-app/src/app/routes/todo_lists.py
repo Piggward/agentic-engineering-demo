@@ -1,5 +1,6 @@
 """Todo list routes."""
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, Response
@@ -8,8 +9,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user_id
-from app.database import Todo, TodoList, get_db
+from app.core.deps import (
+    get_accessible_list,
+    get_current_user_id,
+    get_own_lists,
+    get_shared_lists,
+)
+from app.database import ListShare, Todo, TodoList, User, get_db
 from app.utils import format_date, format_date_input, is_due_today, is_overdue
 
 router = APIRouter(prefix="/api/lists", tags=["lists"])
@@ -21,6 +27,9 @@ templates.env.globals["is_due_today"] = is_due_today
 templates.env.globals["format_date"] = format_date
 templates.env.globals["format_date_input"] = format_date_input
 
+# Templates render color into a style attribute, so anything else injects CSS
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
 
 @router.get("", response_class=HTMLResponse)
 async def get_lists(
@@ -29,17 +38,14 @@ async def get_lists(
     db: Session = Depends(get_db),
 ):
     """Get all lists for sidebar."""
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
     return templates.TemplateResponse(
         request=request,
         name="partials/sidebar_lists.html",
-        context={"lists": lists, "active_list": None},
+        context={
+            "lists": get_own_lists(db, user_id),
+            "shared_lists": get_shared_lists(db, user_id),
+            "active_list": None,
+        },
     )
 
 
@@ -66,6 +72,13 @@ async def create_list(
             request=request,
             name="partials/error.html",
             context={"error": "Name must be 100 characters or less"},
+        )
+
+    if not _HEX_COLOR.fullmatch(color):
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/error.html",
+            context={"error": "Invalid color"},
         )
 
     # Calculate next position
@@ -106,9 +119,7 @@ async def get_list(
     db: Session = Depends(get_db),
 ):
     """Get a specific list and its todos."""
-    list_obj = db.query(TodoList).filter(
-        TodoList.id == list_id, TodoList.user_id == user_id
-    ).first()
+    list_obj = get_accessible_list(db, list_id, user_id)
 
     if not list_obj:
         return templates.TemplateResponse(
@@ -128,7 +139,7 @@ async def get_list(
     return templates.TemplateResponse(
         request=request,
         name="partials/todo_list_content.html",
-        context={"list": list_obj, "todos": todos},
+        context={"list": list_obj, "todos": todos, "is_owner": list_obj.user_id == user_id},
     )
 
 
@@ -143,9 +154,7 @@ async def update_list(
     db: Session = Depends(get_db),
 ):
     """Update a todo list."""
-    list_obj = db.query(TodoList).filter(
-        TodoList.id == list_id, TodoList.user_id == user_id
-    ).first()
+    list_obj = get_accessible_list(db, list_id, user_id)
 
     if not list_obj:
         return templates.TemplateResponse(
@@ -153,6 +162,14 @@ async def update_list(
             name="partials/error.html",
             context={"error": "List not found"},
             status_code=404,
+        )
+
+    if list_obj.user_id != user_id:
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/error.html",
+            context={"error": "Not authorized"},
+            status_code=403,
         )
 
     # Validate name
@@ -170,26 +187,24 @@ async def update_list(
             context={"error": "Name must be 100 characters or less"},
         )
 
+    if not _HEX_COLOR.fullmatch(color):
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/error.html",
+            context={"error": "Invalid color"},
+        )
+
     list_obj.name = name.strip()
     list_obj.description = description.strip() if description else None
     list_obj.color = color
     db.commit()
     db.refresh(list_obj)
 
-    # Get updated sidebar
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
-    response = templates.TemplateResponse(
+    return templates.TemplateResponse(
         request=request,
         name="partials/todo_list_item.html",
         context={"list": list_obj, "active_list": list_obj},
     )
-    return response
 
 
 @router.delete("/{list_id}")
@@ -200,14 +215,128 @@ async def delete_list(
     db: Session = Depends(get_db),
 ):
     """Delete a todo list (CASCADE deletes todos)."""
-    list_obj = db.query(TodoList).filter(
-        TodoList.id == list_id, TodoList.user_id == user_id
-    ).first()
+    list_obj = get_accessible_list(db, list_id, user_id)
 
     if not list_obj:
         return Response(status_code=404)
 
+    if list_obj.user_id != user_id:
+        return Response(status_code=403)
+
     db.delete(list_obj)
+    db.commit()
+
+    response = Response(status_code=200)
+    response.headers["HX-Redirect"] = "/app"
+    return response
+
+
+@router.post("/{list_id}/shares", response_class=HTMLResponse)
+async def share_list(
+    request: Request,
+    list_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    email: Annotated[str, Form()] = "",
+    db: Session = Depends(get_db),
+):
+    """Share a list with a registered user by email."""
+    list_obj = get_accessible_list(db, list_id, user_id)
+    if not list_obj:
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/error.html",
+            context={"error": "List not found"},
+            status_code=404,
+        )
+
+    if list_obj.user_id != user_id:
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/error.html",
+            context={"error": "Not authorized"},
+            status_code=403,
+        )
+
+    # Validate email
+    email = email.strip()
+    recipient = db.query(User).filter(User.email == email).first() if email else None
+    error = None
+    if not email:
+        error = "Email is required"
+    elif not recipient:
+        error = "No user with that email"
+    elif recipient.id == user_id:
+        error = "You already own this list"
+    elif (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == recipient.id)
+        .first()
+    ):
+        # Checked before insert: a duplicate hits the unique constraint and a 500
+        error = "Already shared with this user"
+
+    if not error:
+        db.add(ListShare(list_id=list_id, user_id=recipient.id))
+        db.commit()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/share_recipients.html",
+        context={"list": list_obj, "error": error},
+    )
+
+
+@router.delete("/{list_id}/shares/{recipient_id}", response_class=HTMLResponse)
+async def remove_recipient(
+    request: Request,
+    list_id: str,
+    recipient_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    db: Session = Depends(get_db),
+):
+    """Remove a Recipient's share of the Owner's list."""
+    list_obj = get_accessible_list(db, list_id, user_id)
+    if not list_obj:
+        return Response(status_code=404)
+
+    if list_obj.user_id != user_id:
+        return Response(status_code=403)
+
+    share = (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == recipient_id)
+        .first()
+    )
+    if not share:
+        return Response(status_code=404)
+
+    db.delete(share)
+    db.commit()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/share_recipients.html",
+        context={"list": list_obj, "error": None},
+    )
+
+
+@router.delete("/{list_id}/shares")
+async def leave_list(
+    list_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    db: Session = Depends(get_db),
+):
+    """Leave a list shared with the user."""
+    # No share covers the Owner and strangers alike
+    share = (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == user_id)
+        .first()
+    )
+    if not share:
+        return Response(status_code=404)
+
+    db.delete(share)
     db.commit()
 
     response = Response(status_code=200)
@@ -233,14 +362,6 @@ async def reorder_lists(
 
     db.commit()
 
-    # Return updated sidebar lists
-    lists = (
-        db.query(TodoList)
-        .filter(TodoList.user_id == user_id)
-        .order_by(TodoList.position)
-        .all()
-    )
-
     # Determine active list from referer URL
     referer = request.headers.get("referer", "")
     active_list_id = None
@@ -249,10 +370,14 @@ async def reorder_lists(
 
     active_list = None
     if active_list_id:
-        active_list = db.query(TodoList).filter(TodoList.id == active_list_id).first()
+        active_list = get_accessible_list(db, active_list_id, user_id)
 
     return templates.TemplateResponse(
         request=request,
         name="partials/sidebar_lists.html",
-        context={"lists": lists, "active_list": active_list},
+        context={
+            "lists": get_own_lists(db, user_id),
+            "shared_lists": get_shared_lists(db, user_id),
+            "active_list": active_list,
+        },
     )

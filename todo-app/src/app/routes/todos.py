@@ -9,8 +9,8 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user_id
-from app.database import Todo, TodoList, get_db
+from app.core.deps import get_accessible_list, get_current_user_id
+from app.database import Todo, get_db
 from app.utils import format_date, format_date_input, is_due_today, is_overdue
 
 router = APIRouter(prefix="/api/todos", tags=["todos"])
@@ -21,13 +21,6 @@ templates.env.globals["is_overdue"] = is_overdue
 templates.env.globals["is_due_today"] = is_due_today
 templates.env.globals["format_date"] = format_date
 templates.env.globals["format_date_input"] = format_date_input
-
-
-def _verify_list_access(db: Session, list_id: str, user_id: str) -> TodoList | None:
-    """Verify user owns the list and return it."""
-    return db.query(TodoList).filter(
-        TodoList.id == list_id, TodoList.user_id == user_id
-    ).first()
 
 
 def _get_list_todo_count(db: Session, list_id: str) -> int:
@@ -47,7 +40,7 @@ async def search_todos(
 ):
     """Search todos by title in a specific list."""
     # Verify list access
-    list_obj = _verify_list_access(db, list_id, user_id)
+    list_obj = get_accessible_list(db, list_id, user_id)
     if not list_obj:
         return templates.TemplateResponse(
             request=request,
@@ -80,7 +73,7 @@ async def create_todo(
 ):
     """Create a new todo (quick add with title only)."""
     # Verify list access
-    list_obj = _verify_list_access(db, list_id, user_id)
+    list_obj = get_accessible_list(db, list_id, user_id)
     if not list_obj:
         return templates.TemplateResponse(
             request=request,
@@ -151,7 +144,7 @@ async def get_todo(
         )
 
     # Verify access
-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+    list_obj = get_accessible_list(db, todo.list_id, user_id)
     if not list_obj:
         return templates.TemplateResponse(
             request=request,
@@ -189,7 +182,7 @@ async def update_todo(
         )
 
     # Verify access
-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+    list_obj = get_accessible_list(db, todo.list_id, user_id)
     if not list_obj:
         return templates.TemplateResponse(
             request=request,
@@ -259,7 +252,7 @@ async def toggle_todo(
         )
 
     # Verify access
-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+    list_obj = get_accessible_list(db, todo.list_id, user_id)
     if not list_obj:
         return templates.TemplateResponse(
             request=request,
@@ -271,6 +264,7 @@ async def toggle_todo(
     # Toggle completion
     todo.is_completed = not todo.is_completed
     todo.completed_at = datetime.now(timezone.utc) if todo.is_completed else None
+    todo.completed_by_id = user_id if todo.is_completed else None
     db.commit()
     db.refresh(todo)
 
@@ -297,7 +291,7 @@ async def delete_todo(
         return Response(status_code=404)
 
     # Verify access
-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+    list_obj = get_accessible_list(db, todo.list_id, user_id)
     if not list_obj:
         return Response(status_code=403)
 
@@ -326,7 +320,7 @@ async def reorder_todo(
         return Response(status_code=404)
 
     # Verify access
-    list_obj = _verify_list_access(db, todo.list_id, user_id)
+    list_obj = get_accessible_list(db, todo.list_id, user_id)
     if not list_obj:
         return Response(status_code=403)
 

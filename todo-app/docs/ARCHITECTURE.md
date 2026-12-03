@@ -18,14 +18,15 @@ One deployable unit: the FastAPI app object `app.main:app`.
 | Persistence | Engine for `sqlite:///./todo.db` with `NullPool`; `SessionLocal`; ORM models `User`, `TodoList`, `Todo` (UUID string keys, `position` columns, composite indexes on owner + position, ORM `cascade="all, delete-orphan"`); `init_db()` via `create_all`; `get_db()` session dependency | `src/app/database.py` |
 | Auth and request deps | In-memory `sessions` dict (UUID session id, 1 hour expiry); `get_current_user_id` (raises 401) and `get_optional_user_id` cookie dependencies; `session_id` cookie set httponly, `samesite=lax`, `max_age=3600`; `is_htmx_request` | `src/app/core/deps.py` |
 | Page routes | `GET /` redirects by session; `GET /login`, `GET /register`; `GET /app` redirects to the first list or renders the empty state; `GET /app/lists/{list_id}` renders the full app page | `src/app/routes/pages.py` |
-| Auth routes | `POST /auth/login` (plain-text password compare, `next` checked by `is_safe_redirect`), `POST /auth/register` (auto-login), `POST /auth/logout`; responses carry `HX-Redirect` | `src/app/routes/auth.py` |
-| List routes | `/api/lists`: `GET` (sidebar fragment), `POST` (create, appends at max position + 1), `GET/PUT/DELETE /{list_id}`, `POST /reorder` (takes ordered `list_id` form values; reads the active list from the `Referer` header) | `src/app/routes/todo_lists.py` |
-| Todo routes | `/api/todos`: `GET /search` (`ilike` on title within a list), `POST` (quick add, title only), `GET/PUT/DELETE /{todo_id}`, `PATCH /{todo_id}/toggle`, `POST /{todo_id}/reorder` (shifts positions between old and new index); `_verify_list_access` enforces ownership through the parent list (403 on mismatch) | `src/app/routes/todos.py` |
+| Auth routes | `POST /auth/login` (plain-text password compare, `next` checked by `is_safe_redirect`), `POST /auth/register` (email format, password of 6+ characters, confirmation match, duplicate email; then auto-login), `POST /auth/logout`; validation failures render `partials/error.html` with status 200; success responses carry `HX-Redirect` | `src/app/routes/auth.py` |
+| List routes | `/api/lists`: `GET` (sidebar fragment), `POST` (create, name 1 to 100 characters, appends at max position + 1, returns `todo_list_item.html` plus `HX-Redirect` to the new list), `GET/PUT/DELETE /{list_id}` (`DELETE` answers `HX-Redirect: /app`), `POST /reorder` (takes ordered `list_id` form values; reads the active list from the `Referer` header) | `src/app/routes/todo_lists.py` |
+| Todo routes | `/api/todos`: `GET /search` (`ilike` on title within a list), `POST` (quick add, title only), `GET/PUT/DELETE /{todo_id}`, `PATCH /{todo_id}/toggle`, `POST /{todo_id}/reorder` (shifts positions between old and new index); `get_accessible_list` authorizes through the parent list (Owner or Recipient, else 403) | `src/app/routes/todos.py` |
 | Template helpers | `is_overdue`, `is_due_today` (calendar-day comparison), `format_date`, `format_date_input`; each router registers them as Jinja globals | `src/app/utils.py` |
 | Pydantic models | `LoginRequest`, `RegisterRequest`, `TodoCreate/Update`, `TodoListCreate/Update` with field validators. No route imports them: routes take `Form()` fields and validate inline. Only `tests/test_models.py` uses them | `src/app/models/` |
 | Templates | `base.html` (CDN assets), full pages `login.html`, `register.html`, `app.html` (sidebar, main area, Shoelace dialogs); fragments in `partials/` returned by API routes, including out-of-band count updates (`todo_item_with_oob.html`, `todo_deleted_oob.html`) | `src/app/templates/` |
 | Client script | Theme toggle persisted in `localStorage`; SortableJS setup for sidebar lists (triggers HTMX `end` on the form) and todos (`htmx.ajax` POST to `/reorder`); edit and delete dialogs fed from `data-*` attributes; re-binds handlers on `htmx:afterSwap`; error toast on `htmx:responseError`; adds no-cache headers on `htmx:configRequest` | `src/app/static/js/app.js` |
 | Styles | App styling layered over the Shoelace themes | `src/app/static/css/styles.css` |
+| Launcher (new) | `cd` to the script directory, `uv sync`, then `exec uv run uvicorn app.main:app --reload --host 0.0.0.0`; bash only | `run.sh` |
 
 ## Data Flow
 <!-- Describe how data moves through the system. A simple numbered list or diagram reference. -->
@@ -56,9 +57,9 @@ One deployable unit: the FastAPI app object `app.main:app`.
 - Educational, not production: passwords are stored and compared in plain text, and sessions are in memory (`README.md`, `src/app/database.py`, `src/app/core/deps.py`).
 - HTML over the wire: routes return Jinja fragments and `HX-*` headers; there is no JSON API.
 - Paths are relative to the working directory (`src/app/templates`, `src/app/static`, `./todo.db`), so the app must be started from the project root; `run.sh` does `cd "$(dirname "$0")"` first.
-- Schema is created by `Base.metadata.create_all`; there are no migrations, so column changes need the database file recreated.
+- Schema is created by `Base.metadata.create_all`; there are no migrations. `create_all` never adds a column to an existing table, so `init_db` adds `todos.completed_by_id` with a guarded `ALTER TABLE` (ADR-003); any other column change needs the same guard or the database file recreated.
 - Cascading deletes rely on the ORM relationship cascade; no code enables SQLite's `PRAGMA foreign_keys`, so the `ondelete="CASCADE"` clauses are not enforced by the database itself.
-- Ownership is enforced per route by filtering on `TodoList.user_id`; todos are authorized through their parent list (`_verify_list_access`).
+- Every lookup of a list by id goes through `get_accessible_list` (`src/app/core/deps.py`, ADR-002): the Owner or a Recipient (a `ListShare` row) gets the list; todos are authorized through their parent list. Owner-only routes (update, delete, share, remove Recipient) then check `TodoList.user_id` and answer 403 to a Recipient. Queries for a User's own lists (sidebar, `/app` auto-select, reorder) still filter on `TodoList.user_id`.
 - Front-end libraries come from public CDNs at pinned versions in `base.html`; the UI does not work offline.
 
 ## Testing
@@ -69,9 +70,11 @@ One deployable unit: the FastAPI app object `app.main:app`.
   | File | Covers | Tests |
   |------|--------|-------|
   | `tests/test_auth.py` | Register, login, logout, `next` redirect, open-redirect guard, protected pages and API 401 | 13 |
-  | `tests/test_todo_lists.py` | List CRUD, empty-name error, cascade to todos, reorder | 8 |
-  | `tests/test_todos.py` | Todo CRUD, toggle, OOB count on delete, reorder up and down, search (case-insensitive, empty query), cross-user access | 13 |
-  | `tests/test_integration.py` | Multi-step user journeys (register to verify after re-login), cascades, `next` on protected routes, count updates, search | 6 |
+  | `tests/test_todo_lists.py` | List CRUD, empty-name and invalid-color errors, cascade to todos, reorder, no inline `onclick` on list and todo buttons | 14 |
+  | `tests/test_todos.py` | Todo CRUD, toggle, OOB count on delete, reorder up and down, search (case-insensitive, empty query), cross-user access, completer recorded on toggle | 16 |
+  | `tests/test_integration.py` | Multi-step user journeys (register to verify after re-login), cascades, `next` on protected routes, count updates, search, sharing journeys, success-metric query | 11 |
+  | `tests/test_sharing.py` | Share by email, Recipient access, stranger and Owner-only checks, Shared with me sidebar, counts, marker, remove and leave | 69 |
+  | `tests/test_database.py` | `init_db` guarded column add on fresh and existing databases | 1 |
   | `tests/test_models.py` | Pydantic validators in `src/app/models/` | 19 |
   | `tests/test_utils.py` | `is_overdue` and `is_due_today` calendar-day semantics | 4 |
 
@@ -80,4 +83,5 @@ One deployable unit: the FastAPI app object `app.main:app`.
 - **Patterns:** route tests assert on status codes, `HX-Redirect` headers, rendered HTML substrings, and database state read back through `db_session`.
 - **Integration and E2E:** "integration" means multi-request journeys through `TestClient`; there is no browser or E2E suite, so HTMX swaps, SortableJS and `app.js` are untested.
 - **Coverage:** no coverage tool or threshold is configured.
+- **Commands (new):** `fast`, `full` (147 tests, `147 passed in 4.98s` on 2026-12-03) and run-one-test tiers are declared in `docs/KEY_DEVELOPMENT_COMMANDS.md`.
 - **Gotcha:** `TestClient(app)` runs the lifespan, and `init_db()` and `seed_demo_data()` use the module-level engine, not the override. Tests therefore create and seed `./todo.db` in the working directory even though requests use the in-memory database.

@@ -5,3 +5,6 @@
     <p>No lists yet. Create your first list!</p>
 </div>
 {% endfor %}
+{% with oob = true %}
+{% include "partials/shared_lists.html" %}
+{% endwith %}

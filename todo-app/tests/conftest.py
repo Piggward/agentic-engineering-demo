@@ -111,3 +111,26 @@ def test_todo(db_session, test_list):
     db_session.commit()
     db_session.refresh(todo)
     return todo
+
+
+@pytest.fixture
+def partner(db_session):
+    """Create a second registered user to share lists with."""
+    from app.database import User
+
+    user = User(email="partner@example.com", password="partnerpass")
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def shared_list(db_session, test_list, partner):
+    """Share the test list with the partner."""
+    from app.database import ListShare
+
+    db_session.add(ListShare(list_id=test_list.id, user_id=partner.id))
+    db_session.commit()
+    db_session.refresh(test_list)
+    return test_list

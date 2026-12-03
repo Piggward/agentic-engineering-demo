@@ -5,6 +5,10 @@ from typing import Annotated, Optional
 from uuid import uuid4
 
 from fastapi import Cookie, HTTPException, Request, Response
+from sqlalchemy import func
+from sqlalchemy.orm import Session, contains_eager, selectinload
+
+from app.database import ListShare, TodoList, User
 
 # In-memory session storage - sessions lost on restart
 sessions: dict[str, dict] = {}
@@ -53,6 +57,43 @@ async def get_optional_user_id(
     """Dependency to optionally get the current user ID."""
     session = get_session(session_id)
     return session["user_id"] if session else None
+
+
+def get_accessible_list(db: Session, list_id: str, user_id: str) -> TodoList | None:
+    """Return the list if the user is its Owner or a Recipient, else None."""
+    list_obj = db.query(TodoList).filter(TodoList.id == list_id).first()
+    if not list_obj or list_obj.user_id == user_id:
+        return list_obj
+    share = (
+        db.query(ListShare)
+        .filter(ListShare.list_id == list_id, ListShare.user_id == user_id)
+        .first()
+    )
+    return list_obj if share else None
+
+
+def get_own_lists(db: Session, user_id: str) -> list[TodoList]:
+    """Return the user's own lists in sidebar order, with their shares loaded."""
+    return (
+        db.query(TodoList)
+        .filter(TodoList.user_id == user_id)
+        .options(selectinload(TodoList.shares))
+        .order_by(TodoList.position)
+        .all()
+    )
+
+
+def get_shared_lists(db: Session, user_id: str) -> list[TodoList]:
+    """Return the lists shared with the user in name order, with their Owner loaded."""
+    return (
+        db.query(TodoList)
+        .join(ListShare, ListShare.list_id == TodoList.id)
+        .join(User, TodoList.user_id == User.id)
+        .filter(ListShare.user_id == user_id)
+        .options(contains_eager(TodoList.user))
+        .order_by(func.lower(TodoList.name))
+        .all()
+    )
 
 
 def set_session_cookie(response: Response, session_id: str) -> None:
